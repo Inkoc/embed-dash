@@ -230,7 +230,7 @@ export function importMessageJson(text: string): JsonImportResult {
     content: data.content ?? "",
     ...(components.length ? { components } : {}),
     attachments: [],
-    embeds: (data.embeds ?? []).map((embed) => embedDraft(embed)),
+    embeds: (data.embeds ?? []).map((embed) => embedDraft(embed, "")),
   });
   const issues = validateMessage(message);
   if (issues.length)

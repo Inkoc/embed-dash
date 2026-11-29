@@ -202,7 +202,7 @@ const messageFlags = {
 const editableTypes = new Set([0, 19]);
 
 /** How long before its message a file can have been uploaded, and how far clocks can disagree. */
-const uploadLead = 10 * 60 * 1000;
+const uploadLead = 2 * 60 * 1000;
 const clockSkew = 60 * 1000;
 
 const cdnFile =
