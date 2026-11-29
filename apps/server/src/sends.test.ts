@@ -1654,6 +1654,84 @@ test("legacy copies without stored attachment IDs re-upload safely or refuse mis
   expect(s.fake.messages[0].attachments).toHaveLength(1);
 });
 
+test("a post whose embed shows an uploaded image is sent, and an edit uploads that image again", async () => {
+  const s = await setup();
+  const banner = await upload(s, "banner.png");
+  const notes = await upload(s, "notes.txt", Buffer.from("release notes\n"));
+  const embeds = [
+    { ...emptyEmbed(), title: "Patch", image: "attachment://banner.png" },
+  ];
+  const initial = await sent(s, [news, results], {
+    embeds,
+    attachments: [banner, notes],
+  });
+  // Discord leaves a file an embed shows out of the reply's attachments.
+  expect(initial.status).toBe("done");
+  expect(initial.targets).toEqual(
+    s.fake.messages.map((m) =>
+      expect.objectContaining({ status: "sent", messageId: m.id }),
+    ),
+  );
+  const notesIds = s.fake.messages.map(
+    (m) => m.attachments!.find((a) => a.filename === "notes.txt")!.id,
+  );
+  expect(
+    (
+      await edit(s, initial.id, {
+        content: "Updated",
+        embeds,
+        attachments: [banner, notes],
+      })
+    ).statusCode,
+  ).toBe(202);
+  const done = await settle(s, initial.id);
+  expect(
+    done.edit.targets.every((t: { status: string }) => t.status === "sent"),
+  ).toBe(true);
+  s.fake.messages.forEach((m, i) => {
+    expect(m.payload.content).toBe("Updated");
+    // Only the file Discord confirmed is kept by id; the embed's image goes again.
+    expect(m.attachments).toEqual([
+      { id: notesIds[i], filename: "notes.txt" },
+      { id: expect.stringMatching(/^\d{17,20}$/), filename: "banner.png" },
+    ]);
+  });
+});
+
+test("an update Discord applied stays applied when recording it locally fails afterwards", async () => {
+  const s = await setup();
+  await s.app.close();
+  const lines: string[] = [];
+  const app = Fastify({
+    logger: { level: "warn", stream: { write: (line) => lines.push(line) } },
+  });
+  const sqlite = openDatabase(s.dir);
+  await registerSends(app, s.config, sqlite, createDiscord(s.config));
+  cleanups.push(async () => {
+    await app.close();
+    sqlite.close();
+  });
+  const raw = { ...s, app };
+  const initial = await sent(raw, [news]);
+  sqlite.exec(
+    "CREATE TRIGGER fail_edit_time BEFORE UPDATE OF last_edited_at ON sends BEGIN SELECT RAISE(ABORT, 'record failed'); END",
+  );
+  expect((await edit(raw, initial.id, { content: "Applied" })).statusCode).toBe(
+    202,
+  );
+  const done = await settle(raw, initial.id);
+  expect(s.fake.messages[0].payload.content).toBe("Applied");
+  expect(done.edit.targets[0].status).toBe("sent");
+  const logged = lines.map((line) => JSON.parse(line) as { msg: string });
+  expect(logged).toContainEqual(
+    expect.objectContaining({
+      msg: "Recording a confirmed post failed",
+      code: "RECORD_FAILED",
+    }),
+  );
+  expect(lines.join("")).not.toContain("record failed");
+});
+
 test("removing the last reference from an edited send makes its file sweepable", async () => {
   const s = await setup();
   const file = await upload(s, "removed.png");

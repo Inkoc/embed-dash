@@ -233,6 +233,9 @@ export interface FakeMessage {
   /** Parts named `files[n]`, with only what a test needs to tell them apart. */
   files: { field: string; filename: string; size: number }[];
   multipart: boolean;
+  timestamp: string;
+  editedTimestamp?: string;
+  flags?: number;
 }
 
 /** One forced answer for the next posts to a channel. */
@@ -272,6 +275,157 @@ function parseMultipart(body: Buffer, contentType: string) {
   return parts;
 }
 
+const contentTypes: Record<string, string> = {
+  png: "image/png",
+  jpg: "image/jpeg",
+  jpeg: "image/jpeg",
+  gif: "image/gif",
+  webp: "image/webp",
+  txt: "text/plain; charset=utf-8",
+};
+
+/**
+ * Discord's message object as its create, edit and crosspost routes answer
+ * with it, following the documented fields: ids on every component, CDN links
+ * for files, `type: "rich"` embeds, and — as Discord documents `attachments` —
+ * only the files that no embed shows.
+ */
+function messageObject(message: FakeMessage) {
+  const payload = message.payload as {
+    content?: string;
+    flags?: number;
+    embeds?: Record<string, unknown>[];
+    components?: { components: object[] }[];
+  };
+  const shown = new Set<string>();
+  const file = (attachment: { id: string; filename: string }) => {
+    const path = `attachments/${message.channelId}/${attachment.id}/${attachment.filename}?ex=6750a1b2&is=674f5032&hm=0f1e2d3c4b5a69788796a5b4c3d2e1f0`;
+    return {
+      url: `https://cdn.discordapp.com/${path}`,
+      proxy_url: `https://media.discordapp.net/${path}`,
+      content_type:
+        contentTypes[attachment.filename.split(".").pop()!.toLowerCase()] ??
+        "application/octet-stream",
+    };
+  };
+  const linked = (url: unknown) => {
+    const name =
+      typeof url === "string" && url.startsWith("attachment://")
+        ? url.slice("attachment://".length)
+        : undefined;
+    const attachment = message.attachments?.find((a) => a.filename === name);
+    if (!attachment) return undefined;
+    shown.add(attachment.filename);
+    return file(attachment);
+  };
+  const media = (value: unknown) => {
+    if (!value || typeof value !== "object") return value;
+    const resolved = linked((value as { url?: unknown }).url);
+    return resolved
+      ? {
+          url: resolved.url,
+          proxy_url: resolved.proxy_url,
+          width: 512,
+          height: 256,
+          content_type: resolved.content_type,
+          placeholder: "3PcNA4AoeId3eIeAdniHd4h4gAAAAAA=",
+          placeholder_version: 1,
+          flags: 0,
+        }
+      : value;
+  };
+  const icon = (value: unknown) => {
+    if (!value || typeof value !== "object") return value;
+    const { icon_url: url, ...rest } = value as { icon_url?: unknown };
+    const resolved = linked(url);
+    return resolved
+      ? { ...rest, icon_url: resolved.url, proxy_icon_url: resolved.proxy_url }
+      : value;
+  };
+  const embeds = (payload.embeds ?? []).map((embed) => ({
+    type: "rich",
+    ...embed,
+    ...(embed.fields
+      ? {
+          fields: (embed.fields as object[]).map((field) => ({
+            inline: false,
+            ...field,
+          })),
+        }
+      : {}),
+    ...(embed.image ? { image: media(embed.image) } : {}),
+    ...(embed.thumbnail ? { thumbnail: media(embed.thumbnail) } : {}),
+    ...(embed.author ? { author: icon(embed.author) } : {}),
+    ...(embed.footer ? { footer: icon(embed.footer) } : {}),
+    content_scan_version: 0,
+  }));
+  let componentId = 0;
+  const components = (payload.components ?? []).map((row) => ({
+    ...row,
+    id: ++componentId,
+    components: row.components.map((button) => ({
+      ...button,
+      id: ++componentId,
+    })),
+  }));
+  return {
+    type: 0,
+    content: payload.content ?? "",
+    mentions: [],
+    mention_roles: [],
+    attachments: (message.attachments ?? [])
+      .filter((a) => !shown.has(a.filename))
+      .map((a) => {
+        const { url, proxy_url, content_type } = file(a);
+        return {
+          id: a.id,
+          filename: a.filename,
+          size: message.files.find((f) => f.filename === a.filename)?.size ?? 0,
+          url,
+          proxy_url,
+          content_type,
+          content_scan_version: 0,
+          ...(content_type.startsWith("image/")
+            ? {
+                width: 512,
+                height: 256,
+                placeholder: "3PcNA4AoeId3eIeAdniHd4h4gAAAAAA=",
+                placeholder_version: 1,
+              }
+            : {}),
+        };
+      }),
+    embeds,
+    timestamp: message.timestamp,
+    edited_timestamp: message.editedTimestamp ?? null,
+    flags: (payload.flags ?? 0) | (message.flags ?? 0),
+    components,
+    id: message.id,
+    channel_id: message.channelId,
+    author: {
+      id: botId,
+      username: "Walking Skeleton Bot",
+      avatar: null,
+      discriminator: "6114",
+      public_flags: 0,
+      flags: 0,
+      bot: true,
+      banner: null,
+      accent_color: null,
+      global_name: null,
+      avatar_decoration_data: null,
+      collectibles: null,
+      display_name_styles: null,
+      banner_color: null,
+      clan: null,
+      primary_guild: null,
+    },
+    pinned: false,
+    mention_everyone: false,
+    tts: false,
+  };
+}
+
 /** The fake Discord, plus what tests need to steer and inspect it. */
 export function startFakeDiscord(port: number) {
   const messages: FakeMessage[] = [];
@@ -288,7 +442,8 @@ export function startFakeDiscord(port: number) {
   const forcedPublishes = new Map<string, Forced>();
   const forcedEdits = new Map<string, Forced>();
   const removed = new Set<string>();
-  let lastMessage = 9_000_000_000_000_000;
+  // Real snowflakes are past Number.MAX_SAFE_INTEGER, so ids must stay strings throughout.
+  let lastMessage = 1_311_234_567_890_123_456n;
   let postDelayMs = 0;
   let publishDelayMs = 0;
   let listingDelayMs = 0;
@@ -385,7 +540,9 @@ export function startFakeDiscord(port: number) {
       published.push(memberId);
       if (publishDelayMs)
         await new Promise((resolve) => setTimeout(resolve, publishDelayMs));
-      return reply({ id: memberId });
+      // Discord marks the original as crossposted and answers with it.
+      message.flags = (message.flags ?? 0) | 1;
+      return reply(messageObject(message));
     }
     if (
       ["POST", "PATCH", "GET"].includes(request.method ?? "") &&
@@ -550,7 +707,8 @@ export function startFakeDiscord(port: number) {
         existing!.payload = { ...existing!.payload, ...payload };
         existing!.attachments = attachments;
         existing!.multipart = multipart;
-        return reply({ id: existing!.id, attachments });
+        existing!.editedTimestamp = new Date().toISOString();
+        return reply(messageObject(existing!));
       }
       const message = {
         id: thread?.id ?? String(++lastMessage),
@@ -559,16 +717,50 @@ export function startFakeDiscord(port: number) {
         payload,
         files,
         multipart,
+        timestamp: new Date().toISOString(),
       };
       messages.push(message);
       if (thread) {
         threads.push(thread);
+        // A thread channel with its starter message nested, as Discord answers a forum post.
         return reply({
           id: thread.id,
-          message: { id: thread.id, attachments },
+          type: 11,
+          last_message_id: thread.id,
+          flags: 0,
+          guild_id: fakeGuilds.find((g) =>
+            g.channels.some((c) => c.id === channel),
+          )!.id,
+          name: thread.name,
+          parent_id: channel,
+          rate_limit_per_user: 0,
+          bitrate: 64000,
+          user_limit: 0,
+          rtc_region: null,
+          owner_id: botId,
+          thread_metadata: {
+            archived: false,
+            archive_timestamp: message.timestamp,
+            auto_archive_duration: 4320,
+            locked: false,
+            create_timestamp: message.timestamp,
+          },
+          message_count: 0,
+          member_count: 1,
+          total_message_sent: 0,
+          applied_tags: thread.tags,
+          member: {
+            id: thread.id,
+            user_id: botId,
+            join_timestamp: message.timestamp,
+            flags: 1,
+            mute_config: null,
+            muted: false,
+          },
+          message: { ...messageObject(message), position: 0 },
         });
       }
-      return reply({ id: message.id, channel_id: channel, attachments });
+      return reply(messageObject(message));
     }
     const found = fakeGuilds.find((g) => g.id === guildId);
     if (section !== "guilds" || !found)
