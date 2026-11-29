@@ -64,3 +64,29 @@ test("without ResizeObserver the thumb measures again after the parent restacks 
   expect(thumb.style.getPropertyValue("--thumb-x")).toBe("60px");
   expect(thumb.dataset.ready).toBeUndefined();
 });
+
+test("removing a tab remeasures the active thumb even when the track does not resize", () => {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const tabs = (send: boolean) => (
+    <Segmented activeKey="history">
+      <button key="compose">Compose</button>
+      {send && <button key="send">Send</button>}
+      <button key="history" data-active>
+        History
+      </button>
+    </Segmented>
+  );
+  left = 180;
+  const { container, rerender } = render(tabs(true));
+  const thumb = container.querySelector<HTMLElement>("[aria-hidden]")!;
+  expect(thumb.style.getPropertyValue("--thumb-x")).toBe("180px");
+  left = 120;
+  rerender(tabs(false));
+  expect(thumb.style.getPropertyValue("--thumb-x")).toBe("120px");
+});

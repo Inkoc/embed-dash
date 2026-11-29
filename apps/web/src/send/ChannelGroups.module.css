@@ -75,8 +75,8 @@
 
 /* a group is one bordered piece: the pick, a hairline, and the button that opens it */
 .group {
+  flex: none;
   display: inline-flex;
-  max-width: 100%;
   border: var(--rule-width) solid var(--rule-2);
   border-radius: var(--radius-md);
   background: var(--sheet);

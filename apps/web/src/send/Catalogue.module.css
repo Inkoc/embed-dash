@@ -328,7 +328,7 @@
   text-underline-offset: 0.2em;
 }
 
-@media (max-width: 860px) {
+@container send (max-width: 53.75rem) {
   .head {
     padding: var(--space-1) var(--space-1) var(--space-1) 0;
   }
@@ -374,4 +374,9 @@
   .row {
     transition: none;
   }
+}
+
+/* Scheduled editing shares these rows and needs the same width-aware layout. */
+:global(main):has(.catalogue) {
+  container: send / inline-size;
 }

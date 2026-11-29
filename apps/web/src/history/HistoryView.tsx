@@ -1,6 +1,12 @@
 import { PublishOutcome, ForumReceipt } from "../send/SendPanel";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { ChevronDown } from "lucide-react";
 import {
   Link,
@@ -98,7 +104,18 @@ export default function HistoryView({ theme }: { theme: Theme }) {
     </section>
   );
 }
+const hiddenSearchHint = "(max-width: 700px), (pointer: coarse)";
+const subscribeHint = (change: () => void) => {
+  const query = window.matchMedia?.(hiddenSearchHint);
+  query?.addEventListener?.("change", change);
+  return () => query?.removeEventListener?.("change", change);
+};
+
 export function HistoryList() {
+  const hintHidden = useSyncExternalStore(
+    subscribeHint,
+    () => window.matchMedia?.(hiddenSearchHint).matches ?? false,
+  );
   const [params, setParams] = useSearchParams();
   const location = useLocation();
   const navigationType = useNavigationType();
@@ -238,7 +255,9 @@ export function HistoryList() {
               <input
                 data-shortcut="search"
                 type="search"
-                aria-describedby="history-search-hint"
+                aria-describedby={
+                  hintHidden ? undefined : "history-search-hint"
+                }
                 ref={search}
                 value={searchValue}
                 onChange={(event) => {
@@ -269,7 +288,11 @@ export function HistoryList() {
                 maxLength={500}
               />
             </label>
-            <span id="history-search-hint" className={styles.searchHint}>
+            <span
+              id="history-search-hint"
+              className={styles.searchHint}
+              hidden={hintHidden}
+            >
               ↓ Move to results
             </span>
           </div>

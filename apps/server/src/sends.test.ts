@@ -2999,3 +2999,34 @@ test("an idle scheduler clears a listing failure before a later schedule", async
   await s.scheduler.tick();
   expect((await settle(s, later.id)).status).toBe("done");
 });
+
+test("History qualifies failed copies when channel names repeat across servers", async () => {
+  const s = await setup();
+  const otherNews = general;
+  const initial = await sent(s, [news, otherNews, results]);
+  s.fake.failEdit(news, { status: 403, code: 50013 });
+  s.fake.failEdit(results, { status: 403, code: 50013 });
+  await edit(s, initial.id, { content: "Revised edition" });
+  await settle(s, initial.id);
+  const db = database(s.dir);
+  db.prepare(
+    "UPDATE send_targets SET channel_name = 'news' WHERE send_id = ? AND channel_id = ?",
+  ).run(initial.id, otherNews);
+  db.close();
+  const list = await s.app.inject({ url: "/api/sends", headers: s.headers });
+  expect(list.json().entries[0].updateFailures).toEqual([
+    "Lanternfall Cup EU: #news",
+    "#results",
+  ]);
+  const deliveryDb = database(s.dir);
+  deliveryDb
+    .prepare(
+      "UPDATE send_targets SET status = 'failed' WHERE send_id = ? AND channel_id = ?",
+    )
+    .run(initial.id, news);
+  deliveryDb.close();
+  const failed = await s.app.inject({ url: "/api/sends", headers: s.headers });
+  expect(failed.json().entries[0].deliveryFailures).toEqual([
+    "Lanternfall Cup EU: #news",
+  ]);
+});

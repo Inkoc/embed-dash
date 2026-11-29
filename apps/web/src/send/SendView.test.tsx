@@ -500,3 +500,19 @@ test("a required moderated tag explains the permission needed rather than hiding
     screen.getByText("Forums need a post title and may require tags."),
   ).toBeVisible();
 });
+
+test("server shortcuts visibly distinguish servers with the same initials", async () => {
+  stub([
+    Response.json(
+      listing([
+        guild("100", "Lanternfall Community", ["news"]),
+        guild("200", "Lanternfall Cup EU", ["news"]),
+      ]),
+    ),
+  ]);
+  renderSend();
+  const strips = await screen.findAllByRole("navigation", { name: "Servers" });
+  const strip = strips[1];
+  for (const name of ["Lanternfall Community", "Lanternfall Cup EU"])
+    expect(within(strip).getByText(name)).not.toHaveClass("visually-hidden");
+});

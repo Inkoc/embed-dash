@@ -253,7 +253,7 @@
 }
 
 /* phones and narrow tablets: a bottom sheet with the count and the button */
-@media (max-width: 860px) {
+@container send (max-width: 53.75rem) {
   .tray {
     position: fixed;
     z-index: 15;
@@ -338,4 +338,8 @@
   .expand svg {
     transition: none;
   }
+}
+
+.tray:has([data-scheduling]) [data-delivery-options] {
+  display: none;
 }

@@ -230,7 +230,7 @@ All text pairs reach 4.5:1 and all control borders and focus rings 3:1 in both t
 - **Display** (800, 1.75rem, 1.1, -0.025em): view titles ("Compose", "Send").
 - **Count** (Mono 700, 2.5rem, 0.9, tabular): the tray's selection count.
 - **Title** (750, 1.0625rem, -0.005em): section headings and server names.
-- **Body** (400, 1rem, 1.45): inputs and prose; prose capped at about 56ch.
+- **Body** (400, 1rem, 1.45): inputs and prose; prose capped at about 56ch, with pretty wrapping to avoid a lone final word.
 - **Label** (650, 0.875rem): every form label, nav items, buttons.
 - **Meta** (400, 0.8125rem): summaries, hints, secondary lines.
 - **Data** (Mono, 0.8125rem, tabular): counts, budgets, widths, IDs.
@@ -443,3 +443,5 @@ Schedule sits beside Send in the tray and reveals a labelled native date/time in
 Forum destinations reveal a labelled Post title and per-channel tag checkboxes, using the sheet’s existing field tokens and 44 px targets. The same controls sit above delivery options in the tray so missing forum details can be completed while choosing channels. Announcement destinations expose an opt-in publishing checkbox; confirmation repeats the title and publication scope. Published, pending and failed publication have words beside the original delivery result; Retry publish acts independently. These controls add no motion and inherit the existing theme and focus treatments.
 
 Forum confirmation details use the Due data-row pattern: post title, tag names per forum, and publication channels each occupy their own row. Results retain that forum context, and History surfaces publication failures separately from posting. Forum fields use the catalogue’s tick-box shape, muted requirement suffixes and linked danger hints; unavailable tags stay visible with a permission reason. A required forum with no usable tag explains how to grant access or change the forum configuration.
+
+Send fits its catalogue, server rail and tray using a named inline-size container: below 68.75rem the rail becomes a scrolling strip, and below 53.75rem the tray becomes a bottom sheet. These thresholds follow enlarged root text as well as available width. Server shortcuts show their names beside the drawer marks; group chips retain their content width and scroll. Opening the schedule picker folds the tray’s mention choices until it closes. Segmented thumbs remeasure whenever their item set changes, including entry into edit mode.

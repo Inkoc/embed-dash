@@ -208,9 +208,8 @@ export function TemplatesView() {
         onCancel={() => setPending(null)}
       >
         <p>
-          Compose holds a message that isn’t saved anywhere else. Starting from{" "}
-          <b>{target?.name}</b> replaces it, and that can’t be undone. To keep
-          it, save it as a template first.
+          Starting from <b>{target?.name}</b> replaces it, and that can’t be
+          undone. To keep the current message, save it as a template first.
         </p>
       </ConfirmDialog>
       <ConfirmDialog

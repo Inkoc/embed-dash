@@ -269,6 +269,9 @@ test("starting from a template asks before replacing a message in Compose", asyn
   const dialog = screen.getByRole("dialog", {
     name: "Replace the message in Compose?",
   });
+  expect(
+    screen.queryByText(/isn’t saved anywhere else/),
+  ).not.toBeInTheDocument();
   fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
   expect(screen.queryByTestId("compose")).toBeNull();
 

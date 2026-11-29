@@ -105,7 +105,7 @@ export function ServerStrip({
                 onClick={() => onJump(guild.id)}
               >
                 <ServerMark guild={guild} size="sm" />
-                <span className="visually-hidden">{guild.name},</span>{" "}
+                <span className={styles.shortName}>{guild.name}</span>{" "}
                 <b aria-hidden="true">{ticked}</b>
                 <span className="visually-hidden">
                   {ticked} of {postable} ticked
