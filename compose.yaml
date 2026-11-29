@@ -1,6 +1,7 @@
 services:
   embed-dash:
     build: .
+    container_name: embed-dash
     ports:
       - "127.0.0.1:8742:8742"
     environment:

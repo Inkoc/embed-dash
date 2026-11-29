@@ -49,7 +49,7 @@ Secrets are read once, at startup. After changing a secret file, recreate the co
 
 ### Troubleshooting
 
-`docker compose logs embed-dash` shows the server's log. Shortly after startup it checks the bot token with Discord once and logs one line about it; the server keeps running whatever the answer, and the top bar says the same thing as "Not connected" with the reason.
+`docker compose logs embed-dash` (or `docker logs embed-dash`, since the container is named `embed-dash`) shows the server's log. Shortly after startup it checks the bot token with Discord once and logs one line about it; the server keeps running whatever the answer, and the top bar says the same thing as "Not connected" with the reason.
 
 - **"Discord: connected as …"**: the token works.
 - **"the bot token was refused"** (top bar: _token refused_): the token file doesn't hold a valid bot token. Copy it again from the **Bot** page in the developer portal (**Reset Token**); the client secret and the application ID from **OAuth2** or **General Information** are not the token. Save it as above and run `docker compose up -d --force-recreate`.
