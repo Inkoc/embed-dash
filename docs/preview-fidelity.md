@@ -100,13 +100,15 @@ Sizes are CSS pixels at Discord's default zoom and the browser's default font si
 
 | Behaviour | Evidence |
 |---|---|
-| An embed is as wide as its content needs, up to 516px (4px colour bar included); it doesn't stretch across the message. A title, fields and thumbnail measured 383px in Discord and 386px in the preview | compared |
-| Inside the embed: 8px padding at the top, 16px right and bottom, 12px left of the text. The thumbnail is at most 80 by 80px, top right, 16px from the text | compared |
-| The large image is shown at its own size, at most 400px wide and 300px tall, shrinking with the embed in a narrow chat. An image alone makes a 432px embed (Discord: about 430px) | compared |
-| With a thumbnail, the large image and the footer run under it across the whole embed, starting at the text's left edge, instead of staying in the text column | compared |
+| An embed is as wide as its content needs, up to 516px (4px colour bar included); it doesn't stretch across the message. The same message (a heading, four fields, a thumbnail and a footer) measured about 383px in Discord and 407px in the preview: 24px (6%) wider, because the stand-in font sets the longest line wider (see *Font* below) | compared |
+| Inside the embed: 8px padding at the top, 16px right and bottom, 12px left of the text. The thumbnail is at most 80 by 80px, top right, 10px below the embed's top edge and 16px from the text | compared |
+| The large image is shown at its own size, at most 400px wide and 300px tall, shrinking with the embed in a narrow chat. The same message with a large image added is 432px wide in the preview and about 430px in Discord, since the image sets the width | compared |
+| With a thumbnail, the large image runs under it across the whole embed, starting at the text's left edge, and the footer follows it there | compared |
+| With a thumbnail and no large image, the footer stays in the text column beside the thumbnail | assumed |
 | List items sit 4px apart (18px lines, a new item every 22px) | compared |
 | Footer text is 12px semibold in the body text colour, not the muted grey of the message time | compared |
 | Up to three inline fields share a row; two when a thumbnail takes the right edge; each row's fields split the width evenly | observed |
+| Inline fields don't widen the embed beyond what their text needs, so an embed of short inline fields can be narrow | assumed |
 | A field that isn't inline takes the full row and ends the run of inline fields before it | observed |
 | Colour bar on the left; thumbnail top right beside the text; image below the fields; footer last, with its icon and the time after a bullet | observed |
 | All ten embeds a message can carry are shown, in order | documented (limit) |
@@ -122,7 +124,7 @@ Deliberate, or not covered yet:
 - **Chips in a linked title.** A timestamp, inline code or revealed spoiler in a title with a link uses a lighter tint than elsewhere, so the link-coloured text keeps AA contrast.
 - **Light-theme mention ink** is a little darker than Discord's so it passes AA contrast on the embed, like the light link colour.
 - **Mention names.** With no server context, user, role and channel mentions show Discord's fallback labels ("@unknown-user", "@deleted-role", "#unknown"). The ID is in the chip's tooltip. Readers in the server see the real names.
-- **Narrow inline fields.** When the message is too narrow to give the fields 20rem (a narrow preview beside the editor on a tablet), inline fields sit two per row instead of three, so ordinary words don't split mid-word in columns too thin to hold them.
+- **Narrow inline fields** (assumed; not checked against a client). When the message is too narrow to give the fields 20rem (a narrow preview beside the editor on a tablet), inline fields sit two per row instead of three, so ordinary words don't split mid-word in columns too thin to hold them.
 - **Theme greys.** Text and embed colours are Discord's default dark and light themes; a client set to another theme shows different greys.
 - **Code blocks** aren't syntax-highlighted.
 - **Unicode emoji** use the system emoji font, not Discord's emoji images, and are not enlarged when a message is only emoji.

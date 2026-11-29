@@ -297,7 +297,7 @@ test("the preview resizes by drag, keys and presets", async ({ page }) => {
   await expect(handle).toHaveAttribute("aria-valuenow", "640");
 });
 
-test("at the desktop preset an embed keeps Discord's widths, and a large image runs under the thumbnail", async ({
+test("embeds keep Discord's widths at both presets, and a large image runs under the thumbnail", async ({
   page,
 }) => {
   const picture = (width: number, height: number) =>
@@ -337,6 +337,11 @@ test("at the desktop preset an embed keeps Discord's widths, and a large image r
         embed({
           thumbnail: "https://pictures.example/thumb.svg",
           image: "https://pictures.example/wide.svg",
+          footer: { text: "Made by the crew", iconUrl: "" },
+        }),
+        embed({
+          thumbnail: "https://pictures.example/thumb.svg",
+          footer: { text: "Made by the crew", iconUrl: "" },
         }),
       ],
     },
@@ -346,7 +351,7 @@ test("at the desktop preset an embed keeps Discord's widths, and a large image r
   await expect(
     page.getByRole("button", { name: "Desktop", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  const [short, long, pictures] = await preview(page).all();
+  const [short, long, pictures, thumbOnly] = await preview(page).all();
   const width = async (locator: Locator) =>
     (await locator.boundingBox())!.width;
   // A short embed fits its text; a long one stops at Discord's 516px.
@@ -365,6 +370,42 @@ test("at the desktop preset an embed keeps Discord's widths, and a large image r
   expect(imageBox.y).toBeGreaterThan(thumbBox.y + thumbBox.height);
   expect(imageBox.x).toBe(titleBox.x);
   expect(imageBox.x + imageBox.width).toBeGreaterThan(thumbBox.x);
+  // The thumbnail starts 10px below the embed's top edge.
+  expect(thumbBox.y - (await pictures!.boundingBox())!.y).toBe(10);
+  // The footer follows the image across the embed; without an image it stays
+  // in the text column beside the thumbnail, leaving no gap above it.
+  const footerBox = async (locator: Locator) =>
+    (await locator.getByText("Made by the crew").boundingBox())!;
+  expect((await footerBox(pictures!)).y).toBeGreaterThan(
+    imageBox.y + imageBox.height,
+  );
+  const besideThumb = (await thumbOnly!
+    .getByRole("img", { name: "Embed thumbnail" })
+    .boundingBox())!;
+  const footerBeside = await footerBox(thumbOnly!);
+  expect(footerBeside.y).toBeLessThan(besideThumb.y + besideThumb.height);
+  expect(footerBeside.x + footerBeside.width).toBeLessThanOrEqual(
+    besideThumb.x,
+  );
+
+  // At the Phone preset an embed with enough text fills the message body, and
+  // the image shrinks to the room inside the embed.
+  await page.getByRole("button", { name: "Phone", exact: true }).click();
+  const body = await long!.evaluate((el) => {
+    const parent = getComputedStyle(el.parentElement!);
+    return (
+      el.parentElement!.clientWidth -
+      parseFloat(parent.paddingLeft) -
+      parseFloat(parent.paddingRight)
+    );
+  });
+  await expect.poll(async () => width(long!)).toBeCloseTo(body, 0);
+  expect(await width(long!)).toBeLessThan(516);
+  expect(await width(pictures!)).toBeCloseTo(body, 0);
+  expect(await width(image)).toBeLessThan(400);
+  expect((await image.boundingBox())!.x + (await width(image))).toBeLessThan(
+    (await pictures!.boundingBox())!.x + (await width(pictures!)),
+  );
 });
 
 test("the composer passes axe and loads cleanly under the CSP", async ({
