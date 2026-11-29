@@ -44,6 +44,21 @@
   flex: none;
   white-space: nowrap;
 }
+.labels {
+  display: grid;
+  font-variant-numeric: tabular-nums;
+}
+.labels > * {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  gap: var(--space-1);
+  justify-content: center;
+  visibility: hidden;
+}
+.labels > [data-shown] {
+  visibility: visible;
+}
 .overflow svg {
   width: var(--icon-sm);
   height: var(--icon-sm);

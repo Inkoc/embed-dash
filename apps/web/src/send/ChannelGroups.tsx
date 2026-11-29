@@ -321,14 +321,22 @@ export function ChannelGroups({
                 strip.current && page(strip.current, hidden.after > 0)
               }
             >
-              {hidden.after > 0 ? (
-                `+${hidden.after} more`
-              ) : (
-                <>
+              {/*
+               * Every label it can show shares one cell, so the button is as
+               * wide as the widest whichever is showing. A label that changed
+               * its width would resize the strip, which changes what is
+               * hidden, which changes the label back.
+               */}
+              <span className={styles.labels}>
+                <span data-shown={hidden.after > 0 || undefined}>
+                  +{hidden.after || groups.data.length} more
+                </span>
+                <span data-shown={hidden.after === 0 || undefined}>
                   <ChevronsLeft aria-hidden="true" />
                   Back to first
-                </>
-              )}
+                </span>
+                <span>+{groups.data.length} more</span>
+              </span>
             </button>
           )}
         </div>

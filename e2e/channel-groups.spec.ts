@@ -47,3 +47,94 @@ test("a saved channel group ticks its channels again after the selection is clea
   await expect(page.getByText(`Added 2 channels from ${name}.`)).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("the groups overflow control keeps one label and width once the strip settles", async ({
+  page,
+}) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (message.type() === "error") errors.push(message.text());
+  });
+  await page.goto("/send");
+  const { csrfToken } = await (await page.request.get("/api/session")).json();
+  const headers = {
+    "x-csrf-token": csrfToken,
+    origin: new URL(page.url()).origin,
+  };
+  const guilds = (await (await page.request.get("/api/guilds")).json()) as {
+    guilds: { channels: { id: string; kind: string; missing: string[] }[] }[];
+  };
+  const ids = guilds.guilds.flatMap((g) =>
+    g.channels
+      .filter((c) => c.kind === "text" && !c.missing.length)
+      .map((c) => c.id),
+  );
+  const stamp = Date.now();
+  const created: string[] = [];
+  for (let i = 0; i < 9; i++) {
+    const response = await page.request.post("/api/channel-groups", {
+      headers,
+      data: { name: `Overflow ${stamp} ${i}`, channelIds: ids.slice(i, i + 2) },
+    });
+    expect(response.ok()).toBe(true);
+    created.push((await response.json()).id);
+  }
+  /** The control's label, the strip's width and its scroll, over several frames. */
+  const frames = () =>
+    page.evaluate(
+      () =>
+        new Promise<string[]>((resolve) => {
+          const seen: string[] = [];
+          const sample = () => {
+            const control = document.querySelector<HTMLElement>(
+              "[aria-label$='more groups'], [aria-label$='more group'], [aria-label='Back to first group']",
+            );
+            const strip =
+              control &&
+              document.getElementById(control.getAttribute("aria-controls")!);
+            seen.push(
+              `${control?.getAttribute("aria-label")} ${strip?.clientWidth} ${strip?.scrollLeft}`,
+            );
+            if (seen.length < 12) requestAnimationFrame(sample);
+            else resolve(seen);
+          };
+          requestAnimationFrame(sample);
+        }),
+    );
+  const stable = async () => {
+    const seen = await frames();
+    expect(new Set(seen).size, seen.join("\n")).toBe(1);
+  };
+  try {
+    for (const [width, motion] of [
+      [1280, "reduce"],
+      [768, "reduce"],
+      [360, "reduce"],
+      [1280, "no-preference"],
+    ] as const) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.emulateMedia({ reducedMotion: motion });
+      await page.goto("/send");
+      const more = page.getByRole("button", { name: /more groups?$/ });
+      await expect(more).toBeVisible();
+      await stable();
+      // Page to the end; each press brings the next cut-off group in.
+      const back = page.getByRole("button", { name: "Back to first group" });
+      for (let i = 0; i < 30 && !(await back.isVisible()); i++) {
+        await more.click();
+        // A gliding scroll settles before the next press.
+        await expect.poll(async () => new Set(await frames()).size).toBe(1);
+      }
+      await expect(back).toBeVisible();
+      await stable();
+      await back.click();
+      await expect(more).toBeVisible();
+      await expect.poll(async () => new Set(await frames()).size).toBe(1);
+    }
+  } finally {
+    for (const id of created)
+      await page.request.delete(`/api/channel-groups/${id}`, { headers });
+  }
+  expect(errors).toEqual([]);
+});

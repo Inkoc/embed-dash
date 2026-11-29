@@ -370,13 +370,16 @@ export function SendControls({
   if (result) {
     const outcome = tally(result);
     const channels = new Set(result.targets.map((t) => t.channelId)).size;
-    // When every copy arrived (and was published if asked), the message is
+    // When every copy arrived (and every asked-for publish succeeded), the message is
     // safe in History and nothing in the tray needs a retry, so there is
     // nothing to lose by starting over at once.
     const complete =
       !busy &&
-      outcome.sent === result.targets.length &&
-      outcome.publishFailed === 0;
+      result.targets.every(
+        (t) =>
+          t.status === "sent" &&
+          (t.publishStatus == null || t.publishStatus === "published"),
+      );
     const composeNew = () => {
       setRestarting(false);
       startOver();

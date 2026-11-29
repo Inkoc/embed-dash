@@ -1230,3 +1230,45 @@ test.each([
     expect(note.textContent?.includes("1 not published")).toBe(publishFailed);
   },
 );
+
+test.each([
+  { publishStatus: "published", asks: false },
+  { publishStatus: "pending", asks: true },
+  { publishStatus: "publishing", asks: true },
+  { publishStatus: "failed", asks: true },
+] as const)(
+  "with every copy sent and publishing $publishStatus, Compose a new message asks first: $asks",
+  async ({ publishStatus, asks }) => {
+    draftWith({ content: "Community notice" });
+    serve({
+      id: "s1",
+      status: "done",
+      targets: [
+        {
+          ...target("t1", "1", "11", "news"),
+          publishStatus,
+          publishError: publishStatus === "failed" ? "Refused." : null,
+        },
+      ],
+    });
+    renderSend();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "news" }));
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: /Publish to following servers/ }),
+    );
+    await startSending("Send to 1 channel");
+    fireEvent.click(
+      await within(tray()).findByRole("button", {
+        name: "Compose a new message",
+      }),
+    );
+    if (asks)
+      expect(await screen.findByRole("dialog")).toHaveTextContent(
+        "Start a new message?",
+      );
+    else {
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(await screen.findByText("Compose view")).toBeInTheDocument();
+    }
+  },
+);
