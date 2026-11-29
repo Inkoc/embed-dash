@@ -56,7 +56,7 @@ function Node({ node, now }: { node: MarkdownNode; now: Date }): ReactNode {
     case "br":
       return <br />;
     case "strong":
-      return <strong>{children(node, now)}</strong>;
+      return <strong className={styles.strong}>{children(node, now)}</strong>;
     case "em":
       return <em>{children(node, now)}</em>;
     case "underline":

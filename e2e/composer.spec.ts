@@ -94,6 +94,30 @@ test("markdown in the description renders formatted in the preview", async ({
   expect(errors).toEqual([]);
 });
 
+test("a word in the title is bolded from its toolbar and shows bold in the preview", async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  const title = page.getByLabel("Title", { exact: true });
+  await title.fill("Patch notes");
+  await title.evaluate((input: HTMLInputElement) =>
+    input.setSelectionRange(0, 5),
+  );
+  const toolbar = page.getByRole("toolbar", { name: "Format Title" });
+  await expect(toolbar.getByRole("button")).toHaveCount(6);
+  await toolbar.getByRole("button", { name: "Bold" }).click();
+  await expect(title).toHaveValue("**Patch** notes");
+  await expect(title).toBeFocused();
+  await expect(preview(page).locator("strong", { hasText: "Patch" })).toHaveCSS(
+    "font-weight",
+    "700",
+  );
+  expect(await axe(page)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test("the signed-in bar keeps to one line without overlap from tablet to wide desktop", async ({
   page,
 }) => {

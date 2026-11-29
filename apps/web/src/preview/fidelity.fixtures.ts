@@ -208,6 +208,30 @@ export const fixtures: Fixture[] = [
     html: `<strong>b</strong> <em>i</em> <u>u</u> <s>s</s> <code>c</code> ${spoiler("sp")}`,
   },
   {
+    id: "inline-nested",
+    surface: "inline",
+    input: "***__all three__***",
+    html: "<em><strong><u>all three</u></strong></em>",
+  },
+  {
+    id: "inline-escape",
+    surface: "inline",
+    input: "\\*not italic\\*",
+    html: "*not italic*",
+  },
+  {
+    id: "inline-code-block",
+    surface: "inline",
+    input: "```const a = 1;```",
+    html: "<code>const a = 1;</code>",
+  },
+  {
+    id: "inline-subtext",
+    surface: "inline",
+    input: "-# small **print**",
+    html: "-# small <strong>print</strong>",
+  },
+  {
     id: "inline-link",
     surface: "inline",
     input: "[docs](https://example.com) https://example.com",

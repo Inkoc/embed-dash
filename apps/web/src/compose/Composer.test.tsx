@@ -306,6 +306,52 @@ test("the formatting toolbar and shortcuts write Discord markdown", () => {
   expect(description.value).toBe("hello ||world||");
 });
 
+test("titles and field names get a compact toolbar with only inline styles", () => {
+  renderApp();
+  const title = field("Title") as HTMLInputElement;
+  expect(title.tagName).toBe("INPUT");
+  const toolbar = screen.getByRole("toolbar", { name: "Format Title" });
+  expect(
+    within(toolbar)
+      .getAllByRole("button")
+      .map((tool) => tool.getAttribute("aria-label")),
+  ).toEqual([
+    "Bold",
+    "Italic",
+    "Underline",
+    "Strikethrough",
+    "Inline code",
+    "Spoiler",
+  ]);
+  expect(title.getAttribute("aria-keyshortcuts")).toBe(
+    "Control+B Control+I Control+U Meta+B Meta+I Meta+U",
+  );
+
+  fireEvent.change(title, { target: { value: "Patch notes" } });
+  title.setSelectionRange(0, 5);
+  fireEvent.click(within(toolbar).getByRole("button", { name: "Bold" }));
+  expect(title.value).toBe("**Patch** notes");
+  expect(within(preview()).getByText("Patch").tagName).toBe("STRONG");
+  title.setSelectionRange(10, 15);
+  fireEvent.keyDown(title, { key: "u", ctrlKey: true });
+  expect(title.value).toBe("**Patch** __notes__");
+  // Links aren't rendered in titles, so their shortcut does nothing here.
+  fireEvent.keyDown(title, { key: "k", ctrlKey: true });
+  expect(title.value).toBe("**Patch** __notes__");
+
+  fireEvent.click(button("Add field"));
+  const name = document.activeElement as HTMLInputElement;
+  fireEvent.change(name, { target: { value: "Region" } });
+  name.setSelectionRange(0, 6);
+  fireEvent.keyDown(name, { key: "i", metaKey: true });
+  expect(name.value).toBe("*Region*");
+  const nameTools = screen
+    .getAllByRole("toolbar", { name: "Format Name" })
+    .find((toolbar) => toolbar.getAttribute("aria-controls") === name.id)!;
+  fireEvent.click(within(nameTools).getByRole("button", { name: "Spoiler" }));
+  expect(name.value).toBe("*||Region||*");
+});
+
 test("mentions and timestamps are inserted from small forms", () => {
   renderApp();
   const content = field(/^Message text/) as HTMLTextAreaElement;

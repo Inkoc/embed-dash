@@ -4,8 +4,8 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type HTMLAttributes,
   type KeyboardEvent,
-  type TextareaHTMLAttributes,
 } from "react";
 import {
   AtSign,
@@ -60,28 +60,53 @@ const wrap =
 const prefix = (marker: string) => (text: string, start: number, end: number) =>
   toggleLinePrefix(text, start, end, marker);
 
+const bold: Command = {
+  name: "Bold",
+  icon: Bold,
+  key: "b",
+  run: wrap("**", "bold text"),
+};
+const italic: Command = {
+  name: "Italic",
+  icon: Italic,
+  key: "i",
+  run: wrap("*", "italic text"),
+};
+const underline: Command = {
+  name: "Underline",
+  icon: Underline,
+  key: "u",
+  run: wrap("__", "underlined text"),
+};
+const strikethrough: Command = {
+  name: "Strikethrough",
+  icon: Strikethrough,
+  run: wrap("~~", "struck text"),
+};
+const inlineCode: Command = {
+  name: "Inline code",
+  icon: Code,
+  run: wrap("`", "code"),
+};
+const spoiler: Command = {
+  name: "Spoiler",
+  icon: EyeOff,
+  run: wrap("||", "spoiler"),
+};
+
 /** Grouped as Discord's own formatting help groups them: inline styles, code and secrets, blocks, inserts. */
-const groups: Command[][] = [
+const fullGroups: Command[][] = [
   [
-    { name: "Bold", icon: Bold, key: "b", run: wrap("**", "bold text") },
-    { name: "Italic", icon: Italic, key: "i", run: wrap("*", "italic text") },
-    {
-      name: "Underline",
-      icon: Underline,
-      key: "u",
-      run: wrap("__", "underlined text"),
-    },
-    {
-      name: "Strikethrough",
-      icon: Strikethrough,
-      run: wrap("~~", "struck text"),
-    },
+    bold,
+    italic,
+    underline,
+    strikethrough,
     { name: "Link", icon: Link, key: "k", run: link },
   ],
   [
-    { name: "Inline code", icon: Code, run: wrap("`", "code") },
+    inlineCode,
     { name: "Code block", icon: SquareCode, run: codeBlock },
-    { name: "Spoiler", icon: EyeOff, run: wrap("||", "spoiler") },
+    spoiler,
   ],
   [
     { name: "Quote", icon: TextQuote, run: prefix("> ") },
@@ -93,22 +118,34 @@ const groups: Command[][] = [
     { name: "Timestamp", icon: Clock, panel: "timestamp" },
   ],
 ];
-const commands = groups.flat();
+/** Embed titles and field names render only inline styles (docs/preview-fidelity.md), so that is all they offer. */
+const compactGroups: Command[][] = [
+  [bold, italic, underline, strikethrough],
+  [inlineCode, spoiler],
+];
+const shortcutsOf = (commands: Command[]) => {
+  const keys = commands.flatMap((c) => (c.key ? [c.key.toUpperCase()] : []));
+  return [
+    ...keys.map((k) => `Control+${k}`),
+    ...keys.map((k) => `Meta+${k}`),
+  ].join(" ");
+};
 
-type Props = Omit<
-  TextareaHTMLAttributes<HTMLTextAreaElement>,
-  "onChange" | "value"
-> & {
+type Props = Omit<HTMLAttributes<HTMLElement>, "onChange"> & {
   id: string;
+  rows?: number;
+  placeholder?: string;
   value: string;
   onChange: (value: string) => void;
   /** Names the toolbar, such as "Description". */
   label: string;
+  /** A single-line input with only the inline styles, for embed titles and field names. */
+  compact?: boolean;
 };
 
 /**
- * A plain textarea that stays Discord markdown, with a toolbar that opens
- * beneath it while it is in use. Commands are applied as native insertions,
+ * A plain textarea (or, compact, a single-line input) that stays Discord
+ * markdown, with a toolbar that opens beneath it while it is in use. Commands are applied as native insertions,
  * so Ctrl/⌘+Z undoes them like typing.
  */
 export function FormatEditor({
@@ -116,9 +153,13 @@ export function FormatEditor({
   value,
   onChange,
   label,
-  ...textarea
+  compact,
+  rows,
+  ...field
 }: Props) {
-  const area = useRef<HTMLTextAreaElement>(null);
+  const groups = compact ? compactGroups : fullGroups;
+  const commands = groups.flat();
+  const area = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const [current, setCurrent] = useState(0);
   const [described, setDescribed] = useState<Command | null>(null);
@@ -152,8 +193,8 @@ export function FormatEditor({
 
   const press = (command: Command) => {
     const element = area.current!;
-    const start = element.selectionStart;
-    const end = element.selectionEnd;
+    const start = element.selectionStart ?? 0;
+    const end = element.selectionEnd ?? 0;
     if (command.panel) {
       saved.current = { start, end };
       setPanel(panel === command.panel ? null : command.panel);
@@ -169,7 +210,7 @@ export function FormatEditor({
     setTimeout(() => delete button.dataset.pressed, 160);
   };
 
-  const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey)
       return;
     const command = commands.find((c) => c.key === event.key.toLowerCase());
@@ -211,15 +252,30 @@ export function FormatEditor({
   const toolbarId = useId();
   return (
     <div className={styles.editor}>
-      <textarea
-        {...textarea}
-        ref={area}
-        id={id}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        onKeyDown={onKeyDown}
-        aria-keyshortcuts="Control+B Control+I Control+U Control+K Meta+B Meta+I Meta+U Meta+K"
-      />
+      {compact ? (
+        <input
+          {...field}
+          ref={area}
+          id={id}
+          type="text"
+          autoComplete="off"
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          onKeyDown={onKeyDown}
+          aria-keyshortcuts={shortcutsOf(commands)}
+        />
+      ) : (
+        <textarea
+          {...field}
+          ref={area}
+          id={id}
+          rows={rows}
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          onKeyDown={onKeyDown}
+          aria-keyshortcuts={shortcutsOf(commands)}
+        />
+      )}
       <div className={styles.tray}>
         <div className={styles.trayInner}>
           <div
@@ -300,9 +356,12 @@ export function FormatEditor({
           {panel === "timestamp" && <TimestampPanel onDone={closePanel} />}
         </div>
       </div>
-      <p className={styles.touchHint}>
-        Formatting tools open below while you type.
-      </p>
+      {/* Titles and field names are short and sit in tight stacks; the description's hint covers them. */}
+      {!compact && (
+        <p className={styles.touchHint}>
+          Formatting tools open below while you type.
+        </p>
+      )}
     </div>
   );
 }

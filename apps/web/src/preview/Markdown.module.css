@@ -1,4 +1,8 @@
 /* Discord's message markup, in Discord's own colours and metrics (the --dc-* group). */
+/* One fixed weight, not the browser's "bolder", so bold in a semibold title or field name doesn't jump to black. */
+.strong {
+  font-weight: var(--dc-weight-bold);
+}
 .code {
   padding: 0 var(--dc-chip-pad);
   border-radius: var(--dc-tag-radius);

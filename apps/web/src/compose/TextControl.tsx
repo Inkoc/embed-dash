@@ -18,7 +18,7 @@ interface Props {
   max?: number;
   rows?: number;
   optional?: boolean;
-  /** Discord's markdown toolbar and shortcuts, for the surfaces that render it. */
+  /** Discord's markdown toolbar and shortcuts, for the surfaces that render it; without `rows`, the single-line inline-styles variant. */
   format?: boolean;
   /** Links get a URL keyboard and no spell checking. */
   link?: boolean;
@@ -129,6 +129,7 @@ export function TextControl({
           {...shared}
           label={label}
           rows={rows}
+          compact={!rows}
           onChange={onChange}
         />
       ) : rows ? (
