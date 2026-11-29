@@ -411,3 +411,31 @@
     transition: none;
   }
 }
+
+.searchHint {
+  color: var(--ink-2);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-body);
+  display: block;
+  margin-top: var(--space-2);
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .searchHint {
+    display: none;
+  }
+}
+.publicationNotice {
+  color: var(--warn);
+  padding: var(--space-4) var(--space-5);
+  font-size: var(--text-meta);
+  font-weight: var(--weight-label);
+}
+@media (max-width: 700px) {
+  .detailActions {
+    width: 100%;
+    max-width: none;
+  }
+  .historyPreview time {
+    display: none;
+  }
+}

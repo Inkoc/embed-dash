@@ -1166,9 +1166,15 @@ test("history folds Unicode text and destination names and accepts channel prefi
   const database = new Database(join(context.dir, "embed-dash.db"));
   database
     .prepare(
-      "UPDATE send_targets SET guild_name = ?, channel_name = ? WHERE send_id = ?",
+      "UPDATE send_targets SET guild_name = ?, channel_name = ?, guild_search = ?, channel_search = ? WHERE send_id = ?",
     )
-    .run("Čakovec Αθήνα Москва", "ŠTĚSTÍ_100%!", first);
+    .run(
+      "Čakovec Αθήνα Москва",
+      "ŠTĚSTÍ_100%!",
+      "čakovec αθήνα москва",
+      "štěstí_100%!",
+      first,
+    );
   database.close();
   for (const term of [
     "život",
@@ -1892,9 +1898,24 @@ test("destination options include new servers and channels after the cache is po
 test("history identifies a send with only unconfirmed copies", async () => {
   const s = await setup();
   s.fake.fail(news, { status: 500 });
-  await sent(s, [news]);
+  const unknown = await sent(s, [news]);
   const list = await s.app.inject({ url: "/api/sends", headers: s.headers });
   expect(list.json().entries[0]).toMatchObject({ unconfirmed: true });
+  const filtered = await s.app.inject({
+    url: "/api/sends?status=failed",
+    headers: s.headers,
+  });
+  expect(filtered.json().entries).toEqual([]);
+  s.fake.fail(results, { status: 403, code: 50013 });
+  await sent(s, [results]);
+  const unconfirmed = await s.app.inject({
+    url: "/api/sends?status=unconfirmed",
+    headers: s.headers,
+  });
+  expect(unconfirmed.statusCode).toBe(200);
+  expect(
+    unconfirmed.json().entries.map((entry: { id: string }) => entry.id),
+  ).toEqual([unknown.id]);
 });
 
 test("link components survive sending, retry, editing and removal", async () => {
@@ -2405,6 +2426,16 @@ test.each([401, 503])(
       ).statusCode,
     ).toBe(202);
     expect((await settle(s, id)).status).toBe("done");
+    const later = await s.create();
+    expect(later.response.statusCode).toBe(202);
+    s.advance(20 * 60000);
+    s.list.mockRejectedValue({ status: 503 });
+    await s.scheduler.tick();
+    expect((await read(s, later.id)).json().status).toBe("scheduled");
+    s.advance(5000);
+    s.list.mockResolvedValue(await createDiscord(s.config).listGuilds());
+    await s.scheduler.tick();
+    expect((await settle(s, later.id)).status).toBe("done");
   },
 );
 
@@ -2939,8 +2970,32 @@ test("scheduled forum tag changes produce a specific delivery result", async () 
   s.advance(60000);
   await s.scheduler.tick();
   const result = await settle(s, response.id);
+  expect(result.targets[0].error.message).not.toContain("#bug-reports");
   expect(result.targets[0].error).toMatchObject({
     code: "FORUM_NO_TAG_ACCESS",
     message: expect.stringContaining("none can be applied"),
   });
+});
+
+test("an idle scheduler clears a listing failure before a later schedule", async () => {
+  const s = await schedulerHarness();
+  const initial = await s.create();
+  const listing = await s.list();
+  s.list.mockRejectedValue({ status: 503 });
+  s.advance(60000);
+  await s.scheduler.tick();
+  s.sqlite
+    .prepare("UPDATE sends SET status = 'cancelled' WHERE id = ?")
+    .run(initial.id);
+  await s.scheduler.tick();
+  s.list.mockResolvedValue(listing);
+  const later = await s.create();
+  s.advance(20 * 60000);
+  s.list.mockRejectedValue({ status: 503 });
+  await s.scheduler.tick();
+  expect((await read(s, later.id)).json().status).toBe("scheduled");
+  s.advance(5000);
+  s.list.mockResolvedValue(listing);
+  await s.scheduler.tick();
+  expect((await settle(s, later.id)).status).toBe("done");
 });

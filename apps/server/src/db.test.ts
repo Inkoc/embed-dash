@@ -28,7 +28,7 @@ test("the history migration folds existing Unicode text and indexes creation tim
       `DELETE FROM __drizzle_migrations WHERE created_at >= ${historyVersion}`,
     );
     db.exec(
-      "ALTER TABLE send_targets DROP COLUMN channel_kind; ALTER TABLE send_targets DROP COLUMN publish_status; ALTER TABLE send_targets DROP COLUMN publish_error",
+      "ALTER TABLE send_targets DROP COLUMN guild_search; ALTER TABLE send_targets DROP COLUMN channel_search; ALTER TABLE send_targets DROP COLUMN channel_kind; ALTER TABLE send_targets DROP COLUMN publish_status; ALTER TABLE send_targets DROP COLUMN publish_error",
     );
     db.close();
     db = openDatabase(dir);
@@ -42,6 +42,33 @@ test("the history migration folds existing Unicode text and indexes creation tim
         )
         .get(),
     ).toBeTruthy();
+  } finally {
+    db.close();
+    rmSync(dir, { recursive: true });
+  }
+});
+
+test("destination search migration backfills Unicode names", () => {
+  const dir = mkdtempSync(join(tmpdir(), "destination-migration-"));
+  let db = openDatabase(dir);
+  try {
+    db.exec(
+      "INSERT INTO sends (id, payload_json, search_text, status, created_at, updated_at) VALUES ('old', '{}', '', 'done', 1, 1)",
+    );
+    db.prepare(
+      "INSERT INTO send_targets (id, send_id, guild_id, guild_name, channel_id, channel_name, status, position) VALUES ('copy', 'old', 'guild', ?, 'channel', ?, 'sent', 0)",
+    ).run("ÉTÉ Αθήνα", "ÜBER");
+    db.exec(
+      "ALTER TABLE send_targets DROP COLUMN guild_search; ALTER TABLE send_targets DROP COLUMN channel_search",
+    );
+    db.exec(
+      "DELETE FROM __drizzle_migrations WHERE created_at = (SELECT MAX(created_at) FROM __drizzle_migrations)",
+    );
+    db.close();
+    db = openDatabase(dir);
+    expect(
+      db.prepare("SELECT guild_search, channel_search FROM send_targets").get(),
+    ).toEqual({ guild_search: "été αθήνα", channel_search: "über" });
   } finally {
     db.close();
     rmSync(dir, { recursive: true });

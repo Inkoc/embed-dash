@@ -1,9 +1,10 @@
 import {
+  messageTitle,
   completeButtonRows,
   type SendResult,
   type SendTarget,
 } from "@embed-dash/shared";
-import { written, type Draft } from "../compose/draft";
+import { written, toMessage, type Draft } from "../compose/draft";
 
 export const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
@@ -29,17 +30,9 @@ export function messageSummary(composed: Draft): {
     (row) => row.components,
   );
   const buttons = completeButtons.length;
-  const first = draft.embeds.find((embed) => embed.title.trim());
-  const headline =
-    (first && excerpt(first.title)) ||
-    excerpt(draft.content) ||
-    excerpt(
-      draft.embeds.find((e) => e.description.trim())?.description ?? "",
-    ) ||
-    excerpt(
-      completeButtons.find((button) => button.label.trim())?.label ?? "",
-    ) ||
-    (buttons ? "Linked resources" : "Untitled message");
+  const headline = excerpt(
+    messageTitle({ ...toMessage(draft), pings: [], silent: false }),
+  );
   const parts = [
     draft.content.trim() ? "text" : null,
     draft.embeds.length ? plural(draft.embeds.length, "embed", "embeds") : null,

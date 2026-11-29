@@ -13,13 +13,12 @@ test.afterEach(async ({ request }) => {
   expect(reset.ok()).toBe(true);
 });
 
-test("schedule a minute ahead, then deliver through history", async ({
-  page,
-}) => {
+test("schedule ahead, then deliver through history", async ({ page }) => {
   const now = new Date();
   await page.clock.install({ time: now });
   await page.goto("/");
-  await page.getByLabel("Title", { exact: true }).fill("Planned maintenance");
+  const title = `Planned maintenance ${crypto.randomUUID()}`;
+  await page.getByLabel("Title", { exact: true }).fill(title);
   await page.getByRole("link", { name: "Send", exact: true }).click();
   await page
     .getByRole("region", { name: "Lanternfall Cup EU", exact: true })
@@ -27,7 +26,7 @@ test("schedule a minute ahead, then deliver through history", async ({
     .check();
   const tray = page.getByRole("complementary", { name: "Tray" });
   await tray.getByRole("button", { name: "Schedule", exact: true }).click();
-  const due = new Date(now.getTime() + 60000);
+  const due = new Date(now.getTime() + 180000);
   const local = new Date(due.getTime() - due.getTimezoneOffset() * 60000)
     .toISOString()
     .slice(0, 16);
@@ -40,19 +39,20 @@ test("schedule a minute ahead, then deliver through history", async ({
     .click();
   await expect(page).toHaveURL(/status=scheduled/);
   await expect(
-    page.getByRole("link", { name: /Planned maintenance/ }),
+    page.getByRole("link", { name: new RegExp(title) }),
   ).toContainText("Scheduled");
-  await page.getByRole("link", { name: /Planned maintenance/ }).click();
+  await page.getByRole("link", { name: new RegExp(title) }).click();
   await page.evaluate(async () => {
     const session = (await fetch("/api/session").then((r) => r.json())) as {
       csrfToken: string;
     };
-    await fetch("/api/test/scheduler/advance", {
-      method: "POST",
-      headers: { "x-csrf-token": session.csrfToken },
-    });
+    for (let minute = 0; minute < 3; minute++)
+      await fetch("/api/test/scheduler/advance", {
+        method: "POST",
+        headers: { "x-csrf-token": session.csrfToken },
+      });
   });
-  await page.clock.fastForward(60000);
+  await page.clock.fastForward(180000);
   await expect(page.getByText("All sent", { exact: false })).toBeVisible();
   await expect(
     page.getByRole("link", { name: /Open in Discord/ }),

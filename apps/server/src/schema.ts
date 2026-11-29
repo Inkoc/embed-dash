@@ -66,8 +66,10 @@ export const sendTargets = sqliteTable(
       .references(() => sends.id, { onDelete: "cascade" }),
     guildId: text("guild_id").notNull(),
     guildName: text("guild_name").notNull(),
+    guildSearch: text("guild_search").notNull().default(""),
     channelId: text("channel_id").notNull(),
     channelName: text("channel_name").notNull(),
+    channelSearch: text("channel_search").notNull().default(""),
     messageId: text("message_id"),
     channelKind: text("channel_kind", {
       enum: ["text", "forum", "announcement"],

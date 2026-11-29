@@ -116,7 +116,9 @@ function Shell() {
       ) {
         event.preventDefault();
         pressKey("back");
-        void navigate(`/history${location.search}`);
+        void navigate(`/history${location.search}`, {
+          state: { historyBack: true },
+        });
       } else if (action === "search") {
         const search = document.querySelector<HTMLElement>(
           "[data-shortcut='search']",

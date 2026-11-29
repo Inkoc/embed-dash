@@ -39,3 +39,11 @@ test("destinations group by server, cap copies and prioritize a search match", (
     "Observatory: #patch, #general, #news · +1 more",
   );
 });
+
+test("failure lines bound the visible channel names", async () => {
+  const { failureSummary } = await import("./presentation");
+  expect(failureSummary(["#a", "#b", "#c"])).toBe("#a, #b, #c");
+  expect(failureSummary(["#a", "#b", "#c", "#d", "#e"])).toBe(
+    "#a, #b, #c · +2 more",
+  );
+});

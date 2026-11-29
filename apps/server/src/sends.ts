@@ -264,7 +264,7 @@ export async function registerSends(
   const editErrorMessage = (code: DeliveryErrorCode) =>
     ({
       MISSING_PERMISSION:
-        "Discord refused this update. Check the bot’s access, then retry.",
+        "Discord refused this update. Check the bot’s View Channel, Send Messages and Embed Links permissions, then retry.",
       CHANNEL_GONE:
         "This channel is unavailable. Restore the bot’s access, then retry.",
       RATE_LIMITED:
@@ -358,7 +358,7 @@ export async function registerSends(
         error: target.error
           ? {
               code: target.error as DeliveryErrorCode,
-              message: `${target.error.startsWith("FORUM_") ? `#${target.channelName}: ` : ""}${deliveryErrors[target.error as DeliveryErrorCode]}`,
+              message: deliveryErrors[target.error as DeliveryErrorCode],
             }
           : null,
       })),
@@ -657,7 +657,7 @@ export async function registerSends(
   }
   async function tick() {
     try {
-      if (closing || listingInFlight || clock.now() < nextListingAt) return;
+      if (closing || listingInFlight) return;
       if (
         !db
           .select({ id: sends.id })
@@ -669,8 +669,13 @@ export async function registerSends(
             ),
           )
           .get()
-      )
+      ) {
+        listingFailures = 0;
+        failingSince = null;
+        nextListingAt = 0;
         return;
+      }
+      if (clock.now() < nextListingAt) return;
       let listing: GuildsResponse;
       listingInFlight = true;
       try {
@@ -704,8 +709,12 @@ export async function registerSends(
                 : failure.code === "DISCORD_UNREACHABLE"
                   ? "UNREACHABLE"
                   : "DISCORD_UNAVAILABLE";
-          if (permanent || clock.now() - failingSince >= maxListingFailureMs)
+          if (permanent || clock.now() - failingSince >= maxListingFailureMs) {
             for (const send of claimDue()) failScheduled(send.id, code);
+            listingFailures = 0;
+            failingSince = null;
+            nextListingAt = 0;
+          }
         }
         return;
       } finally {
@@ -853,8 +862,10 @@ export async function registerSends(
               sendId,
               guildId: guild.id,
               guildName: guild.name,
+              guildSearch: guild.name.toLowerCase(),
               channelId: id,
               channelName: channel.name,
+              channelSearch: channel.name.toLowerCase(),
               channelKind: channel.kind,
               publishStatus:
                 payload.publish && channel.kind === "announcement"
@@ -897,7 +908,15 @@ export async function registerSends(
       "s.status IN ('scheduled', 'cancelled', 'sending', 'done', 'partial', 'failed')",
     ];
     const params: (string | number)[] = [];
-    if (query.status) {
+    if (query.status === "failed")
+      conditions.push(
+        "EXISTS (SELECT 1 FROM send_targets t WHERE t.send_id = s.id AND t.status != 'unknown')",
+      );
+    if (query.status === "unconfirmed") {
+      conditions.push(
+        "s.status = 'failed' AND EXISTS (SELECT 1 FROM send_targets t WHERE t.send_id = s.id AND t.status = 'unknown') AND NOT EXISTS (SELECT 1 FROM send_targets t WHERE t.send_id = s.id AND t.status != 'unknown')",
+      );
+    } else if (query.status) {
       conditions.push("s.status = ?");
       params.push(query.status);
     }
@@ -928,7 +947,7 @@ export async function registerSends(
       // Escape LIKE metacharacters so an operator searches literal message text.
       const pattern = `%${term.replace(/[!%_]/g, "!$&")}%`;
       conditions.push(
-        "(s.search_text LIKE ? ESCAPE '!' OR fold(json_extract(s.payload_json, '$.forumTitle')) LIKE ? ESCAPE '!' OR EXISTS (SELECT 1 FROM send_targets t WHERE t.send_id = s.id AND (fold(t.guild_name) LIKE ? ESCAPE '!' OR fold(t.channel_name) LIKE ? ESCAPE '!' OR t.guild_id LIKE ? ESCAPE '!' OR t.channel_id LIKE ? ESCAPE '!')))",
+        "(s.search_text LIKE ? ESCAPE '!' OR fold(json_extract(s.payload_json, '$.forumTitle')) LIKE ? ESCAPE '!' OR EXISTS (SELECT 1 FROM send_targets t WHERE t.send_id = s.id AND (t.guild_search LIKE ? ESCAPE '!' OR t.channel_search LIKE ? ESCAPE '!' OR t.guild_id LIKE ? ESCAPE '!' OR t.channel_id LIKE ? ESCAPE '!')))",
       );
       params.push(pattern, pattern, pattern, pattern, pattern, pattern);
     }
@@ -983,6 +1002,15 @@ export async function registerSends(
               channelId,
             }),
           ),
+          deliveryFailures: copies
+            .filter((t) => t.status === "failed")
+            .map((t) => `#${t.channelName || t.channelId}`),
+          updateFailures: copies
+            .filter(
+              (t) =>
+                t.editStatus === "failed" && t.editError !== "MESSAGE_DELETED",
+            )
+            .map((t) => `#${t.channelName || t.channelId}`),
           channelCount: row.channel_count,
           unconfirmed: row.unknown_count === row.channel_count,
           updateFailureCount: row.update_failure_count,
@@ -1112,8 +1140,10 @@ export async function registerSends(
               sendId: current.id,
               guildId: guild.id,
               guildName: guild.name,
+              guildSearch: guild.name.toLowerCase(),
               channelId: id,
               channelName: channel.name,
+              channelSearch: channel.name.toLowerCase(),
               channelKind: channel.kind,
               publishStatus:
                 loaded.payload.publish && channel.kind === "announcement"
