@@ -9,8 +9,8 @@ What the live preview renders for each part of a message, why we believe Discord
 | Discord developer docs, [message formatting reference](https://docs.discord.com/developers/reference#message-formatting) | read 27 November 2026 | Mention, custom emoji and timestamp syntax; the seven timestamp styles |
 | Discord support, [Markdown Text 101](https://support.discord.com/hc/en-us/articles/210298617-Markdown-Text-101-Chat-Formatting-Bold-Italic-Underline) | read 27 November 2026 | The markdown grammar in message text |
 | Discord developer docs, [embed object](https://docs.discord.com/developers/resources/message#embed-object) | read 29 November 2026 | Field names and limits only; it says nothing about which parts render markdown |
-| [Carl-bot embed documentation](https://github.com/botlabs-gg/carlbot-docs/blob/master/docs/embeds.md) | read 27 November 2026 | Community observations of which embed parts ignore formatting |
-| [Pycord guide, embeds](https://github.com/Pycord-Development/guide/pull/229/files) | read 29 November 2026 | A per-part table from bot makers: field names take markdown but not links; field values take both |
+| [Carl-bot embed documentation](https://github.com/botlabs-gg/carlbot-docs/blob/master/docs/embeds.md) | read 27 November 2026 | Community observations: titles have "limited" markdown support (it groups author and footer with titles, so it doesn't settle those) |
+| [Pycord guide, embeds](https://github.com/Pycord-Development/guide/pull/229/files) | read 29 November 2026 | A coarse yes/no table from bot makers: titles and field names take markdown but not links (bold shown); field values take both; author name and footer text take none. It doesn't name the individual styles |
 | Discord support community, [named links in embed field names](https://support.discord.com/hc/en-us/community/posts/360055176452-Allow-Named-Links-in-the-name-of-an-embed-field) | read 29 November 2026 | A feature request confirming masked links in field names show as typed |
 | Discord desktop client, screenshots of real messages beside the same messages in the preview | 29 November 2026 (client build not recorded) | Embed width, where the large image and footer sit beside a thumbnail, list spacing and footer text (the *Layout* rows marked *compared*). The markdown fixtures haven't been checked against a client yet; whoever does should record the build here (Settings, bottom of the left column, e.g. "Stable 412345") and correct any row marked *observed* or *assumed* that disagrees. |
 
@@ -27,12 +27,12 @@ Discord publishes the grammar for messages but no per-field matrix for embeds (i
 |---|---|---|
 | Message text | Full grammar (below), including masked links | documented |
 | Embed description, field values | Full grammar, including masked links, headings, lists and subtext | observed |
-| Embed title, field names | Bold, italic, underline, strikethrough, inline code, spoilers, custom emoji, timestamps. Links, mentions, headings, subtext, quotes, lists and code blocks show as typed; triple backticks on one line make inline code | observed (styles, links, mentions); assumed (timestamps, spoilers, triple backticks) |
-| Author name, footer text | No formatting at all; shown exactly as typed | observed |
+| Embed title, field names | Bold, italic, underline, strikethrough, inline code, spoilers, custom emoji, timestamps. Links, mentions, headings, subtext, quotes, lists and code blocks show as typed; triple backticks on one line make inline code | observed (bold, italic, links, mentions); observed for the part as a whole only, not per style (underline, strikethrough, inline code); assumed (spoilers, timestamps, triple backticks) |
+| Author name, footer text | No formatting at all; shown exactly as typed | observed (Pycord guide) |
 
 ### Formatting tools per part
 
-The composer offers a part only the formatting it renders. Message text, the description and field values get the full toolbar (styles, link, code block, quote, list, heading, mention, timestamp). The title and field names get a compact toolbar with just the inline styles: bold, italic, underline, strikethrough, inline code and spoiler, with Ctrl/⌘ + B, I and U. Custom emoji and timestamps also render there, but have no button; typing them still works. Author name, footer text and button labels get no toolbar.
+The composer offers a part only the formatting it renders. Message text, the description and field values get the full toolbar (styles, link, code block, quote, list, heading, mention, timestamp). The title and field names get a compact toolbar with just the inline styles: bold, italic, underline, strikethrough, inline code and spoiler, with Ctrl/⌘ + B, I and U. Spoiler is the one assumed style among them: no client check confirms that Discord hides it in a title or field name, so the preview's spoiler bar there is our expectation, not a confirmed match. If Discord doesn't render it, readers see the `||` markers as typed. Custom emoji and timestamps also render there, but have no button; typing them still works. Author name, footer text and button labels get no toolbar.
 
 ## Fixtures
 
@@ -75,7 +75,7 @@ Expected output is the markup the preview renders, without class names. `ID` sta
 
 | Fixture | Input | Renders as | Evidence |
 |---|---|---|---|
-| inline-styles | ``**b** *i* __u__ ~~s~~ `c` \|\|sp\|\|`` | each style, spoiler hidden | observed; assumed (spoiler) |
+| inline-styles | ``**b** *i* __u__ ~~s~~ `c` \|\|sp\|\|`` | each style, spoiler hidden | observed (bold, italic); whole-part only (underline, strikethrough, code); assumed (spoiler) |
 | inline-nested | `***__all three__***` | bold, italic and underlined | observed |
 | inline-escape | `\*not italic\*` | literal asterisks | observed |
 | inline-code-block | ` ```const a = 1;``` ` | inline code, not a code block | assumed |

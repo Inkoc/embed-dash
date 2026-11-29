@@ -220,7 +220,7 @@ export function EmbedEditor({ embed, index, count }: Props) {
               id={`${e}-title`}
               path={`${at}.title`}
               label="Title"
-              format
+              format="inline"
               max={discordLimits.title}
               value={embed.title}
               onChange={(title) => change(() => ({ title }))}
@@ -770,7 +770,7 @@ function FieldList({ embed, index }: { embed: Embed; index: number }) {
                       id={`${field.id}-name`}
                       path={`${fieldAt}.name`}
                       label="Name"
-                      format
+                      format="inline"
                       max={discordLimits.fieldName}
                       value={field.name}
                       onChange={(name) =>

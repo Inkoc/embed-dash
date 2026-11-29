@@ -159,7 +159,11 @@ export function FormatEditor({
 }: Props) {
   const groups = compact ? compactGroups : fullGroups;
   const commands = groups.flat();
-  const area = useRef<HTMLTextAreaElement & HTMLInputElement>(null);
+  const area = useRef<HTMLTextAreaElement | HTMLInputElement | null>(null);
+  const setArea = (element: HTMLTextAreaElement | HTMLInputElement | null) => {
+    area.current = element;
+  };
+  const editor = useRef<HTMLDivElement>(null);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   const [current, setCurrent] = useState(0);
   const [described, setDescribed] = useState<Command | null>(null);
@@ -167,6 +171,37 @@ export function FormatEditor({
   const saved = useRef({ start: 0, end: 0 });
   const pending = useRef<{ start: number; end: number } | null>(null);
   const modifier = isApplePlatform() ? "⌘" : "Ctrl";
+
+  // A press elsewhere blurs the text on pointer-down. Collapsed then, the tray
+  // would pull the control below it up and out from under the pointer before
+  // its click lands, so it stays open until the press ends.
+  useEffect(() => {
+    const root = editor.current!;
+    let timer = 0;
+    const release = () => {
+      removeEventListener("pointerup", release, true);
+      removeEventListener("pointercancel", release, true);
+      // After the click this release produces, which follows in the same task.
+      timer = window.setTimeout(() => delete root.dataset.held);
+    };
+    const down = (event: PointerEvent) => {
+      if (
+        !root.contains(document.activeElement) ||
+        root.contains(event.target as Node)
+      )
+        return;
+      root.dataset.held = "";
+      addEventListener("pointerup", release, true);
+      addEventListener("pointercancel", release, true);
+    };
+    addEventListener("pointerdown", down, true);
+    return () => {
+      clearTimeout(timer);
+      removeEventListener("pointerdown", down, true);
+      removeEventListener("pointerup", release, true);
+      removeEventListener("pointercancel", release, true);
+    };
+  }, []);
 
   // Where insertText isn't available, the edit goes through React and the selection follows the render.
   useLayoutEffect(() => {
@@ -251,11 +286,15 @@ export function FormatEditor({
 
   const toolbarId = useId();
   return (
-    <div className={styles.editor}>
+    <div
+      ref={editor}
+      className={styles.editor}
+      data-compact={compact || undefined}
+    >
       {compact ? (
         <input
           {...field}
-          ref={area}
+          ref={setArea}
           id={id}
           type="text"
           autoComplete="off"
@@ -267,7 +306,7 @@ export function FormatEditor({
       ) : (
         <textarea
           {...field}
-          ref={area}
+          ref={setArea}
           id={id}
           rows={rows}
           value={value}
