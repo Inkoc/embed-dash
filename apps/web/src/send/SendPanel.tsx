@@ -54,7 +54,7 @@ const pingLabels: Record<PingKind, { label: string; hint: string }> = {
 export function DeliveryOptions({ channels }: { channels: number }) {
   const { pings, setPing, silent, setSilent } = useSending();
   return (
-    <div className={styles.options}>
+    <div className={styles.options} data-delivery-options>
       <fieldset>
         <legend>Let mentions notify</legend>
         <div className={styles.checks}>
@@ -386,7 +386,11 @@ export function SendControls({
       void navigate("/");
     };
     return (
-      <div className={styles.controls} data-controls>
+      <div
+        className={styles.controls}
+        data-controls
+        data-scheduling={scheduling || undefined}
+      >
         {alert}
         {(busy || outcome.failed > 0) && (
           <button
@@ -445,7 +449,11 @@ export function SendControls({
   }));
   const again = entries.filter((entry) => received.has(entry.channel.id));
   return (
-    <div className={styles.controls} data-controls>
+    <div
+      className={styles.controls}
+      data-controls
+      data-scheduling={scheduling || undefined}
+    >
       <button
         type="button"
         className={scheduling ? styles.again : styles.go}

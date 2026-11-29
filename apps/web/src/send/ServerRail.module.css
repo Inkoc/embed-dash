@@ -149,3 +149,8 @@
     transition: none;
   }
 }
+
+.shortName {
+  font-size: var(--text-label);
+  font-weight: var(--weight-label);
+}

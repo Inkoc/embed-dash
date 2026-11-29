@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
+import { Children, useLayoutEffect, useRef, type ReactNode } from "react";
 import styles from "./Segmented.module.css";
 
 interface Props {
@@ -18,6 +18,12 @@ interface Props {
 export function Segmented({ activeKey, children, className, ...aria }: Props) {
   const track = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLSpanElement>(null);
+
+  const itemSet = Children.toArray(children)
+    .map((child, index) =>
+      typeof child === "object" && "key" in child ? child.key : index,
+    )
+    .join("|");
 
   useLayoutEffect(() => {
     const trackEl = track.current;
@@ -82,7 +88,7 @@ export function Segmented({ activeKey, children, className, ...aria }: Props) {
       cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [activeKey]);
+  }, [activeKey, itemSet]);
 
   return (
     <div

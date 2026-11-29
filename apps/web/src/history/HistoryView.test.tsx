@@ -625,3 +625,20 @@ test("Unconfirmed is a searchable History status", async () => {
     ).toBe(true),
   );
 });
+
+test.each([false, true])(
+  "search describes its keyboard hint only while visible (hidden: %s)",
+  (hidden) => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: hidden,
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    vi.stubGlobal("fetch", () => new Promise(() => {}));
+    show();
+    const search = screen.getByRole("searchbox");
+    if (hidden) expect(search).not.toHaveAttribute("aria-describedby");
+    else
+      expect(search).toHaveAttribute("aria-describedby", "history-search-hint");
+  },
+);

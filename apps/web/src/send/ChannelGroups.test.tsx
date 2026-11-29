@@ -528,3 +528,33 @@ test("with every group in view there is no count", async () => {
   ).toBeInTheDocument();
   expect(screen.queryByRole("button", { name: /more group/ })).toBeNull();
 });
+
+test("the overflow control reveals the far edge of a chip wider than the strip", async () => {
+  serve([cupGroup]);
+  let scrolled = 0;
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+    function (this: Element) {
+      if (this.hasAttribute("data-group"))
+        return DOMRect.fromRect({ x: -scrolled, width: 400 });
+      if (this.querySelector(":scope > [data-group]"))
+        return DOMRect.fromRect({ width: 300 });
+      return DOMRect.fromRect();
+    },
+  );
+  Object.assign(Element.prototype, {
+    scrollBy(this: Element, { left = 0 }: ScrollToOptions) {
+      scrolled += left;
+      this.dispatchEvent(new Event("scroll"));
+    },
+  });
+  try {
+    renderGroups();
+    const more = await screen.findByRole("button", { name: "+1 more group" });
+    fireEvent.click(more);
+    expect(scrolled).toBe(100);
+    expect(more).toHaveAccessibleName("Back to first group");
+  } finally {
+    vi.restoreAllMocks();
+    delete (Element.prototype as Partial<Element>).scrollBy;
+  }
+});

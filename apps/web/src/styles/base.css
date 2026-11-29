@@ -184,3 +184,7 @@ html.theme-fade * {
     );
   }
 }
+
+p {
+  text-wrap: pretty;
+}

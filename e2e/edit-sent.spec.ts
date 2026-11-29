@@ -1,7 +1,18 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
 
-test("edit a history message across two channels", async ({ page }) => {
+test("edit a history message across two channels", async ({
+  page,
+  request,
+  baseURL,
+}) => {
+  const session = (await request.get("/api/session").then((r) => r.json())) as {
+    csrfToken: string;
+  };
+  const armed = await request.post("/api/test/edit-refusal", {
+    headers: { "x-csrf-token": session.csrfToken, origin: baseURL! },
+  });
+  expect(armed.ok()).toBe(true);
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto("/");
   const title = `Observatory update ${Date.now()}`;

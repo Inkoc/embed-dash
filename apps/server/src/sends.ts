@@ -977,6 +977,16 @@ export async function registerSends(
           JSON.parse(row.payload_json),
         );
         const copies = copiesFor(row.id);
+        const failureName = (target: (typeof copies)[number]) => {
+          const channel = `#${target.channelName || target.channelId}`;
+          return copies.some(
+            (copy) =>
+              copy.channelId !== target.channelId &&
+              copy.channelName === target.channelName,
+          )
+            ? `${target.guildName || target.guildId}: ${channel}`
+            : channel;
+        };
         return {
           forumTags: copies.flatMap((t) =>
             t.channelKind === "forum"
@@ -1004,13 +1014,13 @@ export async function registerSends(
           ),
           deliveryFailures: copies
             .filter((t) => t.status === "failed")
-            .map((t) => `#${t.channelName || t.channelId}`),
+            .map(failureName),
           updateFailures: copies
             .filter(
               (t) =>
                 t.editStatus === "failed" && t.editError !== "MESSAGE_DELETED",
             )
-            .map((t) => `#${t.channelName || t.channelId}`),
+            .map(failureName),
           channelCount: row.channel_count,
           unconfirmed: row.unknown_count === row.channel_count,
           updateFailureCount: row.update_failure_count,

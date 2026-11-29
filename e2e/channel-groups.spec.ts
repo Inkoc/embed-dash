@@ -51,6 +51,8 @@ test("a saved channel group ticks its channels again after the selection is clea
 test("the groups overflow control keeps one label and width once the strip settles", async ({
   page,
 }) => {
+  // Full-width chips can take two presses each; four viewports include smooth scrolling.
+  test.setTimeout(60_000);
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
   page.on("console", (message) => {

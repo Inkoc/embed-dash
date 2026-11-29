@@ -136,8 +136,11 @@ function page(strip: HTMLElement, forward: boolean) {
   if (!next) return;
   // Short of the edge by the strip's padding, so the group's focus ring shows.
   const inset = parseFloat(getComputedStyle(strip).paddingLeft) || 0;
+  const box = next.getBoundingClientRect();
+  const toStart = box.left - edge.left - inset;
+  // A chip wider than the strip needs another press to reveal its far edge.
   strip.scrollBy?.({
-    left: next.getBoundingClientRect().left - edge.left - inset,
+    left: toStart > 0.5 ? toStart : box.right - edge.right + inset,
     behavior: glide(),
   });
 }

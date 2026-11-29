@@ -390,7 +390,7 @@
 }
 
 /* tablets: catalogue and tray; the rail becomes a strip under the search */
-@media (max-width: 1100px) {
+@container send (max-width: 68.75rem) {
   .send {
     padding-inline: var(--space-5);
   }
@@ -402,20 +402,20 @@
     display: none;
   }
 }
-@media (min-width: 1101px) {
+@container send (width > 68.75rem) {
   .lookup > nav {
     display: none;
   }
 }
 /* the picks' own label gives way so all three fit one row beside the rail and tray */
-@media (max-width: 1400px) {
+@container send (max-width: 87.5rem) {
   .picks > span {
     display: none;
   }
 }
 
 /* phones and narrow tablets: one column; the tray is a bottom sheet */
-@media (max-width: 860px) {
+@container send (max-width: 53.75rem) {
   .send {
     padding-bottom: 12rem;
   }
@@ -485,4 +485,8 @@
 .quickHint {
   font-size: var(--text-meta);
   color: var(--ink-2);
+}
+
+:global(main):has(.send) {
+  container: send / inline-size;
 }
