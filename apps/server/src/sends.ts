@@ -518,81 +518,96 @@ export async function registerSends(
         const addedFiles = files.filter((file) =>
           addedDrafts.some((a) => a.filename === file.name),
         );
-        const message = editing
-          ? await discord.editMessage(
-              target.channelKind === "forum"
-                ? target.messageId!
-                : target.channelId,
-              target.messageId!,
-              body,
-              addedFiles,
-              retained,
-            )
-          : current?.kind === "forum"
-            ? await discord.createForum(
-                target.channelId,
-                payload.forumTitle!.trim(),
-                payload.forumTags?.[target.channelId] ?? [],
+        let message: DiscordMessage;
+        try {
+          message = editing
+            ? await discord.editMessage(
+                target.channelKind === "forum"
+                  ? target.messageId!
+                  : target.channelId,
+                target.messageId!,
                 body,
-                files,
+                addedFiles,
+                retained,
               )
-            : await discord.createMessage(target.channelId, body, files);
-        const attachments = payload.attachments.map((file) => {
-          const kept = editing && retained.find((a) => a.uploadId === file.id);
-          const returned =
-            kept ||
+            : current?.kind === "forum"
+              ? await discord.createForum(
+                  target.channelId,
+                  payload.forumTitle!.trim(),
+                  payload.forumTags?.[target.channelId] ?? [],
+                  body,
+                  files,
+                )
+              : await discord.createMessage(target.channelId, body, files);
+        } catch (error) {
+          const failure = deliveryFailure(error);
+          app.log.warn(
+            { code: failure.code, channelId: target.channelId },
+            "Delivery failed",
+          );
+          record(target, {
+            status: editing ? "failed" : failure.outcome,
+            error:
+              editing && failure.outcome === "unknown"
+                ? "EDIT_UNCONFIRMED"
+                : failure.code,
+          });
+          stopped = failure.stop;
+          if (
+            failure.code === "MISSING_PERMISSION" ||
+            failure.code === "CHANNEL_GONE"
+          )
+            refusals.set(
+              target.guildId,
+              (refusals.get(target.guildId) ?? 0) + 1,
+            );
+          else refusals.delete(target.guildId);
+          continue;
+        }
+        // Discord answered with the message, so it exists: nothing from here
+        // on may leave the copy unconfirmed. Discord leaves a file an embed
+        // shows out of its reply's attachments; with no ID on record, the
+        // next edit uploads that file again instead of keeping it.
+        const attachments = payload.attachments.flatMap((file) => {
+          const confirmed =
+            (editing && retained.find((a) => a.uploadId === file.id)) ||
             message.attachments.find((a) => a.filename === file.filename);
-          if (!returned) throw new Error("Missing attachment confirmation");
-          return {
-            uploadId: file.id,
-            id: returned.id,
-            filename: returned.filename,
-          };
+          return confirmed
+            ? [
+                {
+                  uploadId: file.id,
+                  id: confirmed.id,
+                  filename: confirmed.filename,
+                },
+              ]
+            : [];
         });
-        record(target, {
-          status: "sent",
-          messageId: message.id,
-          error: null,
-          attachmentsJson: JSON.stringify(attachments),
-        });
-        if (!editing && target.publishStatus === "pending")
-          await publishCopy({ ...target, messageId: message.id });
-        if (editing)
-          db.update(sends)
-            .set({ lastEditedAt: Date.now() })
-            .where(eq(sends.id, sendId))
-            .run();
-        refusals.delete(target.guildId);
-      } catch (error) {
-        // A confirmed post stays sent even if recording its secondary publication fails.
-        if (
-          !editing &&
-          db
-            .select()
-            .from(sendTargets)
-            .where(eq(sendTargets.id, target.id))
-            .get()?.status === "sent"
-        )
+        try {
+          record(target, {
+            status: "sent",
+            messageId: message.id,
+            error: null,
+            attachmentsJson: JSON.stringify(attachments),
+          });
+          if (!editing && target.publishStatus === "pending")
+            await publishCopy({ ...target, messageId: message.id });
+          if (editing)
+            db.update(sends)
+              .set({ lastEditedAt: Date.now() })
+              .where(eq(sends.id, sendId))
+              .run();
+        } catch (error) {
+          // The local record failed, not the post: stop like an interrupted run.
+          app.log.error(
+            {
+              code: safeErrorDetails(error).causeCode ?? "RECORD_FAILED",
+              channelId: target.channelId,
+            },
+            "Recording a confirmed post failed",
+          );
           throw error;
-        const failure = deliveryFailure(error);
-        app.log.warn(
-          { code: failure.code, channelId: target.channelId },
-          "Delivery failed",
-        );
-        record(target, {
-          status: editing ? "failed" : failure.outcome,
-          error:
-            editing && failure.outcome === "unknown"
-              ? "EDIT_UNCONFIRMED"
-              : failure.code,
-        });
-        stopped = failure.stop;
-        if (
-          failure.code === "MISSING_PERMISSION" ||
-          failure.code === "CHANNEL_GONE"
-        )
-          refusals.set(target.guildId, (refusals.get(target.guildId) ?? 0) + 1);
-        else refusals.delete(target.guildId);
+        }
+        refusals.delete(target.guildId);
       } finally {
         release();
         if (channelTurns.get(target.channelId) === turn)
