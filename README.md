@@ -66,7 +66,7 @@ mise install && pnpm install
 BOT_TOKEN_FILE=./secrets/bot_token.txt ADMIN_PASSWORD_FILE=./secrets/admin_password.txt DATA_DIR=./data pnpm dev
 ```
 
-Open the Vite URL printed in the terminal (normally <http://localhost:5173>). Vite binds to `127.0.0.1` and proxies `/api` to the server on port 8742. Run the command from the repository root: relative secret and data paths resolve against pnpm's invoking directory (`INIT_CWD`), or the process working directory outside pnpm. The server defaults to `HOST=127.0.0.1`; Docker sets `HOST=0.0.0.0` inside the container while Compose publishes only on localhost. Environment variables are read at startup; `.env.example` documents them, and `.env` files are not loaded automatically. Compose mounts the secret and sets its own configuration.
+Open the Vite URL printed in the terminal (normally <http://localhost:5173>). Vite binds to `127.0.0.1` and proxies `/api` to the server on port 8742. Run the command from the repository root: relative secret and data paths resolve against pnpm's invoking directory (`INIT_CWD`), or the process working directory outside pnpm. The server defaults to `HOST=127.0.0.1`; Docker sets `HOST=0.0.0.0` inside the container while Compose publishes on localhost unless `BIND_ADDRESS` says otherwise. Environment variables are read at startup; `.env.example` documents them, and `.env` files are not loaded automatically. Compose mounts the secret and sets its own configuration.
 
 ```sh
 pnpm test
@@ -117,8 +117,28 @@ who can reach the instance can use its bot, so keep the published address on
 `127.0.0.1`, including when using Docker. Do not expose this mode to your LAN
 or the internet. Invalid modes fail startup.
 
-`PORT` sets the server listening port (default 8742). Compose maps
-`127.0.0.1:8742:8742`; change the host port on the left to publish elsewhere.
+`PORT` sets the server listening port (default 8742). Compose publishes it on
+`127.0.0.1:8742` by default; change the host port on the left of the mapping to
+publish elsewhere.
+
+### Reaching it from other devices
+
+By default only the machine running Docker can open the app. To use it from
+your LAN or over a VPN (WireGuard, Tailscale), put `BIND_ADDRESS` in a `.env`
+file next to `compose.yaml` and recreate the container:
+
+```sh
+echo 'BIND_ADDRESS=0.0.0.0' >> .env
+docker compose up -d --force-recreate
+```
+
+`0.0.0.0` listens on every interface; a single address (for example your
+Tailscale IP) limits it to that network. Keep `AUTH_MODE=password` or
+`discord` when you do this. Over a plain LAN the password travels unencrypted,
+so prefer a VPN or an HTTPS reverse proxy. **Do not use `0.0.0.0` on a server
+with a public IP:** Docker's published ports bypass host firewalls such as
+`ufw` and `firewalld`, so the app would be reachable from the internet. Use an
+HTTPS reverse proxy there instead.
 If changing the container port, also update its environment, mapping and health
 check. The development Vite proxy targets port 8742.
 

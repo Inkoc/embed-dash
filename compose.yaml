@@ -3,7 +3,8 @@ services:
     build: .
     container_name: embed-dash
     ports:
-      - "127.0.0.1:8742:8742"
+      # Local only by default; set BIND_ADDRESS in .env to reach it from your LAN or VPN (see the README).
+      - "${BIND_ADDRESS:-127.0.0.1}:8742:8742"
     environment:
       # Trust only proxies that replace forwarded headers: their IPs or their
       # Docker network's CIDR range (see the README).
