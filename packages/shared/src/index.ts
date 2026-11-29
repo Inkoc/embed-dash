@@ -1,6 +1,7 @@
 import { attachmentReference, linkProblem } from "./links.js";
 import { z } from "zod";
 import {
+  completeButtonRows,
   buttonLimits,
   buttonRowDraftSchema,
   buttonProblems,
@@ -862,7 +863,15 @@ export const historyQuerySchema = z
     from: z.iso.datetime({ offset: true }).optional(),
     to: z.iso.datetime({ offset: true }).optional(),
     status: z
-      .enum(["scheduled", "cancelled", "sending", "done", "partial", "failed"])
+      .enum([
+        "scheduled",
+        "cancelled",
+        "sending",
+        "done",
+        "partial",
+        "failed",
+        "unconfirmed",
+      ])
       .optional(),
     page: z.coerce.number().int().min(1).max(1000000).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(25),
@@ -890,6 +899,8 @@ export const historyFiltersSchema = z
     path: ["to"],
   });
 export const historyEntrySchema = z.object({
+  deliveryFailures: z.array(z.string()).default([]),
+  updateFailures: z.array(z.string()).default([]),
   forumTags: z.array(z.string()).optional(),
   publishFailureCount: z.number().optional(),
   scheduledAt: z.number().nullable().optional(),
@@ -969,7 +980,12 @@ export function messageTitle(payload: MessagePayload): string {
     payload.embeds.find((embed) => embed.title.trim())?.title ||
     line(payload.content) ||
     payload.embeds.map((embed) => line(embed.description)).find(Boolean) ||
-    "Untitled message"
+    completeButtonRows(payload.components)
+      .flatMap((row) => row.components)
+      .find((button) => button.label.trim())?.label ||
+    (completeButtonRows(payload.components).length
+      ? "Linked resources"
+      : "Untitled message")
   );
 }
 

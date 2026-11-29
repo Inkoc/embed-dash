@@ -91,5 +91,16 @@ test("find a sent title and inspect every channel result", async ({ page }) => {
   ).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(entry).toBeFocused();
+  await entry.click();
+  await page.getByRole("link", { name: "History", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "History", exact: true }),
+  ).toBeFocused();
+  await entry.click();
+  await page.getByRole("link", { name: "Compose", exact: true }).click();
+  await page.getByRole("link", { name: "History", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "History", exact: true }),
+  ).toBeFocused();
   expect(errors).toEqual([]);
 });

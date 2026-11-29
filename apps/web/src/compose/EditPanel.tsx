@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { ForumReceipt } from "../send/SendPanel";
 import { date } from "../history/presentation";
 import { ScheduledFields } from "../send/ScheduledFields";
@@ -11,7 +12,12 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from "react";
-import { useBlocker, useBeforeUnload, useLocation } from "react-router";
+import {
+  useBlocker,
+  useBeforeUnload,
+  useLocation,
+  useNavigate,
+} from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Hash, LockKeyhole } from "lucide-react";
 import { type MessagePayload, type HistoryDetail } from "@embed-dash/shared";
@@ -472,6 +478,7 @@ function UpdateOutcome() {
                   retrying={false}
                   disabled={busy}
                   onRetry={() => void retry(t.id)}
+                  retryLabel="Retry update"
                 />
               </li>
             ))}
@@ -483,6 +490,8 @@ function UpdateOutcome() {
 }
 
 export function EditPanel() {
+  const navigate = useNavigate();
+  const location = useLocation();
   const { editing, dirty, endEdit } = useDraft();
   const { busy, saved, scheduleFields } = useEditing();
   const wide = useWide();
@@ -504,10 +513,12 @@ export function EditPanel() {
     (t) => t.messageId && !deleted.has(t.id),
   ).length;
   const close = () => {
-    endEdit();
-    requestAnimationFrame(() =>
-      document.getElementById("compose-title")?.focus(),
-    );
+    const destination =
+      (location.state as { historyReturn?: string } | null)?.historyReturn ??
+      `/history/${editing.id}`;
+    // Remove the unsaved-edit guard before it can intercept the return navigation.
+    flushSync(() => endEdit());
+    void navigate(destination);
   };
   return (
     <section className={styles.panel} aria-labelledby="edit-heading">

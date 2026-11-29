@@ -1,5 +1,5 @@
-import { date } from "./presentation";
 // @vitest-environment jsdom
+import { date } from "./presentation";
 import "@testing-library/jest-dom/vitest";
 import userEvent from "@testing-library/user-event";
 import {
@@ -88,7 +88,8 @@ test("history rows show title, date, channels and result", async () => {
   expect(link).toHaveTextContent("2 channels");
   expect(link).toHaveTextContent("Partial");
   screen.getByRole("searchbox").focus();
-  fireEvent.keyDown(screen.getByRole("searchbox"), { key: "ArrowDown" });
+  expect(screen.getByRole("searchbox")).toHaveAccessibleName("Search history");
+  fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Enter" });
   expect(link).toHaveFocus();
   fireEvent.keyDown(link, { key: "ArrowUp" });
   expect(screen.getByRole("searchbox")).toHaveFocus();
@@ -568,3 +569,59 @@ test.each([
     );
   },
 );
+
+test.each([
+  ["FORUM_TAG_UNAVAILABLE", false],
+  ["FORUM_TITLE_REQUIRED", false],
+  ["FORUM_NO_TAG_ACCESS", true],
+  ["FORUM_TAG_PERMISSION", true],
+  ["FORUM_TAG_REQUIRED", true],
+] as const)("forum failure %s offers retry: %s", async (code, retryable) => {
+  const detail: HistoryDetail = {
+    ...historyDetail,
+    targets: [
+      {
+        ...delivery("forum", "reports"),
+        status: "failed",
+        messageId: null,
+        error: {
+          code,
+          message: "A selected forum tag is no longer available.",
+        },
+      },
+    ],
+  };
+  vi.stubGlobal("fetch", async (url: string) =>
+    Response.json(
+      url === "/api/bot"
+        ? { id: "bot", name: "Test bot", avatarUrl: null }
+        : detail,
+    ),
+  );
+  showDetail();
+  expect(
+    await screen.findByText("A selected forum tag is no longer available."),
+  ).toBeVisible();
+  expect(screen.queryByRole("button", { name: /Retry send/ }) !== null).toBe(
+    retryable,
+  );
+});
+
+test("Unconfirmed is a searchable History status", async () => {
+  const fetcher = vi.fn<(url: string) => Promise<Response>>(async () =>
+    Response.json({ entries: [], hasMore: false, destinations: [] }),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  show();
+  await screen.findByText("Your history starts here");
+  fireEvent.change(screen.getByLabelText("Status"), {
+    target: { value: "unconfirmed" },
+  });
+  await waitFor(() =>
+    expect(
+      fetcher.mock.calls.some(([url]) =>
+        String(url).includes("status=unconfirmed"),
+      ),
+    ).toBe(true),
+  );
+});
