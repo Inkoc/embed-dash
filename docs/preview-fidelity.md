@@ -9,13 +9,14 @@ What the live preview renders for each part of a message, why we believe Discord
 | Discord developer docs, [message formatting reference](https://docs.discord.com/developers/reference#message-formatting) | read 27 November 2026 | Mention, custom emoji and timestamp syntax; the seven timestamp styles |
 | Discord support, [Markdown Text 101](https://support.discord.com/hc/en-us/articles/210298617-Markdown-Text-101-Chat-Formatting-Bold-Italic-Underline) | read 27 November 2026 | The markdown grammar in message text |
 | [Carl-bot embed documentation](https://github.com/botlabs-gg/carlbot-docs/blob/master/docs/embeds.md) | read 27 November 2026 | Community observations of which embed parts ignore formatting |
-| Discord desktop client | **not yet checked** | No Discord client could be run where this was built. The first person to compare the fixtures against a real client should record the build here (Settings, bottom of the left column, e.g. "Stable 412345") and correct any row marked *observed* or *assumed* that disagrees. |
+| Discord desktop client, screenshots of real messages beside the same messages in the preview | 29 November 2026 (client build not recorded) | Embed width, where the large image and footer sit beside a thumbnail, list spacing and footer text (the *Layout* rows marked *compared*). The markdown fixtures haven't been checked against a client yet; whoever does should record the build here (Settings, bottom of the left column, e.g. "Stable 412345") and correct any row marked *observed* or *assumed* that disagrees. |
 
 Discord publishes the grammar for messages but no per-field matrix for embeds, so every row says where its expectation comes from:
 
 - **documented**: stated in Discord's own docs above.
 - **observed**: widely reported by bot makers (and consistent with how Discord's clients have behaved for years), but not stated by Discord.
 - **assumed**: our best reading, to be confirmed against a client.
+- **compared**: measured on screenshots of a real Discord client next to the preview.
 
 ## Which parts get which formatting
 
@@ -95,8 +96,16 @@ Expected output is the markup the preview renders, without class names. `ID` sta
 
 ## Layout
 
+Sizes are CSS pixels at Discord's default zoom and the browser's default font size.
+
 | Behaviour | Evidence |
 |---|---|
+| An embed is as wide as its content needs, up to 516px (4px colour bar included); it doesn't stretch across the message. A title, fields and thumbnail measured 383px in Discord and 386px in the preview | compared |
+| Inside the embed: 8px padding at the top, 16px right and bottom, 12px left of the text. The thumbnail is at most 80 by 80px, top right, 16px from the text | compared |
+| The large image is shown at its own size, at most 400px wide and 300px tall, shrinking with the embed in a narrow chat. An image alone makes a 432px embed (Discord: about 430px) | compared |
+| With a thumbnail, the large image and the footer run under it across the whole embed, starting at the text's left edge, instead of staying in the text column | compared |
+| List items sit 4px apart (18px lines, a new item every 22px) | compared |
+| Footer text is 12px semibold in the body text colour, not the muted grey of the message time | compared |
 | Up to three inline fields share a row; two when a thumbnail takes the right edge; each row's fields split the width evenly | observed |
 | A field that isn't inline takes the full row and ends the run of inline fields before it | observed |
 | Colour bar on the left; thumbnail top right beside the text; image below the fields; footer last, with its icon and the time after a bullet | observed |
@@ -108,12 +117,13 @@ Expected output is the markup the preview renders, without class names. `ID` sta
 
 Deliberate, or not covered yet:
 
-- **Font.** Noto Sans stands in for Discord's own typeface, so line breaks can fall in slightly different places. Code uses the system's monospace font.
+- **Font.** Noto Sans stands in for Discord's own typeface. It sets the same text about 10% wider, so line breaks can fall in slightly different places, an embed sized by its text comes out a little wider, and description and field text looks a touch larger. Code uses the system's monospace font.
 - **Links are always underlined.** Discord underlines only on hover. The link colour alone isn't distinct enough from body text to be the only cue, and accessibility comes first.
 - **Chips in a linked title.** A timestamp, inline code or revealed spoiler in a title with a link uses a lighter tint than elsewhere, so the link-coloured text keeps AA contrast.
 - **Light-theme mention ink** is a little darker than Discord's so it passes AA contrast on the embed, like the light link colour.
 - **Mention names.** With no server context, user, role and channel mentions show Discord's fallback labels ("@unknown-user", "@deleted-role", "#unknown"). The ID is in the chip's tooltip. Readers in the server see the real names.
-- **Narrow inline fields.** When the fields area is narrower than 20rem (a narrow preview beside the editor on a tablet), inline fields sit two per row instead of three, so ordinary words don't split mid-word in columns too thin to hold them.
+- **Narrow inline fields.** When the message is too narrow to give the fields 20rem (a narrow preview beside the editor on a tablet), inline fields sit two per row instead of three, so ordinary words don't split mid-word in columns too thin to hold them.
+- **Theme greys.** Text and embed colours are Discord's default dark and light themes; a client set to another theme shows different greys.
 - **Code blocks** aren't syntax-highlighted.
 - **Unicode emoji** use the system emoji font, not Discord's emoji images, and are not enlarged when a message is only emoji.
 - **Slash-command and server-navigation links** (`</name:id>`, `<id:customize>`) show as typed; they need a server to resolve.

@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
   cleanup,
   fireEvent,
@@ -129,4 +131,68 @@ test("an attached image shows in the preview, and a missing one leaves a placeho
   expect(
     screen.getByRole("img", { name: "Embed thumbnail (didn’t load)" }),
   ).toBeTruthy();
+});
+
+// Vitest doesn't apply CSS modules to the DOM, so layout rules are read from the source.
+const previewCss = readFileSync(
+  join(import.meta.dirname, "DiscordPreview.module.css"),
+  "utf8",
+);
+
+/** The declarations of the rule whose selector list is exactly `selector`. */
+function rule(selector: string) {
+  const blocks = previewCss.replace(/\/\*[\s\S]*?\*\//g, "").split("}");
+  const block = blocks.find(
+    (b) => b.split("{")[0]!.replace(/\s+/g, " ").trim() === selector,
+  );
+  if (!block) throw new Error(`No rule for ${selector}`);
+  return Object.fromEntries(
+    block
+      .split("{")[1]!
+      .split(";")
+      .map((d) => d.split(":").map((part) => part.trim()))
+      .filter(([name]) => name)
+      .map(([name, ...value]) => [name, value.join(":").replace(/\s+/g, " ")]),
+  );
+}
+
+test("an embed is as wide as its content, up to Discord's cap", () => {
+  expect(rule(".embed")).toMatchObject({
+    width: "fit-content",
+    "max-width": "min(var(--dc-embed-max), 100%)",
+  });
+});
+
+test("beside a thumbnail, the large image and footer run the embed's full width", () => {
+  show(
+    withIds({
+      content: "",
+      attachments: [],
+      embeds: [
+        {
+          ...emptyEmbed(),
+          title: "Both pictures",
+          image: "https://example.com/wide.png",
+          thumbnail: "https://example.com/thumb.png",
+          footer: { text: "Footer", iconUrl: "" },
+        },
+      ],
+    }),
+  );
+  const image = screen.getByRole("img", { name: "Embed image" });
+  const thumbnail = screen.getByRole("img", { name: "Embed thumbnail" });
+  const grid = thumbnail.parentElement!;
+  expect(grid.hasAttribute("data-thumbnail")).toBe(true);
+  // Both sit in the same grid as the thumbnail, so the spanning rule applies.
+  expect(image.parentElement).toBe(grid);
+  expect(screen.getByText("Footer").closest("p")!.parentElement).toBe(grid);
+  expect(rule(".grid > .image, .grid > .footer")).toEqual({
+    "grid-column": "1 / -1",
+  });
+  expect(rule(".thumbnail")).toMatchObject({ "grid-column": "2" });
+  // Capped by the room in the message, not a percentage, which would let a
+  // large picture's natural width widen the embed to its cap.
+  expect(rule(".image")["max-width"]).toBe(
+    "min(var(--dc-image-max), var(--image-room))",
+  );
 });

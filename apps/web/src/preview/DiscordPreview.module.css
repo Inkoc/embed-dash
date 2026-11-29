@@ -33,6 +33,7 @@
   background: var(--dc-placeholder);
 }
 .body {
+  container-type: inline-size;
   min-width: 0;
   padding-right: var(--space-2);
 }
@@ -75,10 +76,12 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+/* Like Discord's, an embed is as wide as its content needs, up to its cap. */
 .embed {
   display: grid;
   grid-template-columns: var(--dc-bar) minmax(0, 1fr);
-  max-width: var(--dc-embed-max);
+  width: fit-content;
+  max-width: min(var(--dc-embed-max), 100%);
   margin-top: var(--dc-nudge);
   border-radius: var(--dc-radius);
   background: var(--dc-embed);
@@ -131,7 +134,6 @@
   white-space: pre-wrap;
 }
 .fields {
-  container-type: inline-size;
   display: grid;
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: var(--space-2);
@@ -146,9 +148,11 @@
 /*
  * Three columns in a narrow embed are narrower than an ordinary word, so words
  * would split mid-way; inline fields pair up instead. Two per row still reads
- * as inline, and the rows flow in order.
+ * as inline, and the rows flow in order. The embed shrinks to its content, so
+ * the message body is measured instead: 22rem leaves the fields 20rem once the
+ * bar and padding are taken off.
  */
-@container (max-width: 20rem) {
+@container (max-width: 22rem) {
   .field {
     grid-column: auto / span var(--field-narrow-span);
   }
@@ -163,10 +167,20 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
+/* The large image and the footer run under the thumbnail, across the whole embed. */
+.grid > .image,
+.grid > .footer {
+  grid-column: 1 / -1;
+}
 .image {
+  /*
+   * The room inside the embed, from the message body: a percentage cap would
+   * let a large picture's natural width stretch the embed to its own cap.
+   */
+  --image-room: calc(100cqi - var(--dc-bar) - var(--space-3) - var(--space-4));
   display: block;
   width: auto;
-  max-width: min(var(--dc-image-max), 100%);
+  max-width: min(var(--dc-image-max), var(--image-room));
   height: auto;
   max-height: var(--dc-image-h);
   margin-top: var(--space-4);
@@ -186,10 +200,10 @@
   display: flex;
   align-items: center;
   margin-top: var(--space-2);
-  color: var(--dc-muted);
+  color: var(--dc-text-color);
   font-size: var(--dc-text-xs);
   line-height: var(--dc-leading-xs);
-  font-weight: var(--dc-weight-name);
+  font-weight: var(--dc-weight-strong);
 }
 .footerIcon {
   flex: none;
@@ -213,7 +227,7 @@
   height: var(--dc-broken-icon);
 }
 .image.broken {
-  width: min(var(--dc-image-max), 100%);
+  width: var(--dc-image-max);
   aspect-ratio: 2;
 }
 .authorIcon.broken,
