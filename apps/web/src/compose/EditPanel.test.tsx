@@ -177,6 +177,7 @@ function showEditor(initial = send) {
   };
   const router = createMemoryRouter([
     { path: "/", element: <FullEditor initial={initial} /> },
+    { path: "/history/:id", element: <FullEditor initial={initial} /> },
   ]);
   render(
     <QueryClientProvider client={client}>
@@ -236,9 +237,9 @@ test("editor identifies the message, focuses its heading, hides earlier run resu
   expect(JSON.parse(localStorage.getItem("embed-dash:draft")!).content).toBe(
     "My earlier draft",
   );
-  await waitFor(() =>
-    expect(screen.getByRole("heading", { name: "Compose" })).toHaveFocus(),
-  );
+  expect(
+    screen.queryByRole("heading", { name: "Edit sent message" }),
+  ).toBeNull();
 });
 
 test("saving uses the original mention settings and shows only this run's confirmed results", async () => {

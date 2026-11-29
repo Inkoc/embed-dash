@@ -1,5 +1,5 @@
-import { date } from "./presentation";
 // @vitest-environment jsdom
+import { date } from "./presentation";
 import "@testing-library/jest-dom/vitest";
 import userEvent from "@testing-library/user-event";
 import {
@@ -568,3 +568,32 @@ test.each([
     );
   },
 );
+
+test("removed forum tags explain the failure without offering a delivery retry", async () => {
+  const detail: HistoryDetail = {
+    ...historyDetail,
+    targets: [
+      {
+        ...delivery("forum", "reports"),
+        status: "failed",
+        messageId: null,
+        error: {
+          code: "FORUM_TAG_UNAVAILABLE",
+          message: "A selected forum tag is no longer available.",
+        },
+      },
+    ],
+  };
+  vi.stubGlobal("fetch", async (url: string) =>
+    Response.json(
+      url === "/api/bot"
+        ? { id: "bot", name: "Test bot", avatarUrl: null }
+        : detail,
+    ),
+  );
+  showDetail();
+  expect(
+    await screen.findByText("A selected forum tag is no longer available."),
+  ).toBeVisible();
+  expect(screen.queryByRole("button", { name: /Retry send/ })).toBeNull();
+});

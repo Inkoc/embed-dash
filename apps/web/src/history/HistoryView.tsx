@@ -2,7 +2,14 @@ import { PublishOutcome, ForumReceipt } from "../send/SendPanel";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { Link, useParams, useSearchParams, useNavigate } from "react-router";
+import {
+  Link,
+  useParams,
+  useSearchParams,
+  useNavigate,
+  useLocation,
+  useNavigationType,
+} from "react-router";
 import {
   keepPreviousData,
   useQuery,
@@ -82,6 +89,7 @@ function Failure({ error, retry }: { error: Error; retry: () => void }) {
 }
 export default function HistoryView({ theme }: { theme: Theme }) {
   const { id } = useParams();
+  useEffect(() => () => returnRows.clear(), []);
   return (
     <section className={styles.view}>
       {id ? <Detail id={id} theme={theme} /> : <HistoryList />}
@@ -90,7 +98,19 @@ export default function HistoryView({ theme }: { theme: Theme }) {
 }
 export function HistoryList() {
   const [params, setParams] = useSearchParams();
+  const location = useLocation();
+  const navigationType = useNavigationType();
+  const returning = useRef(
+    navigationType === "POP" ||
+      (location.state as { historyBack?: boolean } | null)?.historyBack,
+  );
   const search = useRef<HTMLInputElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const initialParams = useRef(params.toString());
+  useEffect(() => {
+    if (!returning.current) returnRows.clear();
+    if (!returnRows.has(initialParams.current)) heading.current?.focus();
+  }, []);
   const results = useRef<HTMLUListElement>(null);
   const cursor = useRef<HTMLSpanElement>(null);
   const pendingFocus = useRef<string | null>(null);
@@ -190,7 +210,9 @@ export function HistoryList() {
     <>
       <header className={styles.head}>
         <div>
-          <h2 tabIndex={-1}>History</h2>
+          <h2 ref={heading} tabIndex={-1}>
+            History
+          </h2>
           <p>Every send, filed with its results.</p>
         </div>
         <button
@@ -213,6 +235,7 @@ export function HistoryList() {
             <input
               data-shortcut="search"
               type="search"
+              aria-describedby="history-search-hint"
               ref={search}
               value={searchValue}
               onChange={(event) => {
@@ -242,6 +265,9 @@ export function HistoryList() {
               placeholder="Message text, server or channel"
               maxLength={500}
             />
+            <span id="history-search-hint" className={styles.searchHint}>
+              ↓ Move to results
+            </span>
           </label>
           <button
             type="button"
@@ -441,6 +467,18 @@ export function HistoryList() {
                             {tags}
                           </span>
                         ))}
+                        {entry.deliveryFailures.length > 0 && (
+                          <span className={styles.updateNotice}>
+                            Delivery: {entry.deliveryFailures.join(", ")} not
+                            sent
+                          </span>
+                        )}
+                        {entry.updateFailures.length > 0 && (
+                          <span className={styles.updateNotice}>
+                            Update: {entry.updateFailures.join(", ")} not
+                            updated
+                          </span>
+                        )}
                         {!!entry.publishFailureCount && (
                           <span className={styles.updateNotice}>
                             {entry.publishFailureCount} not published
@@ -451,14 +489,15 @@ export function HistoryList() {
                             Last edited {date(entry.lastEditedAt)}
                           </span>
                         )}
-                        {entry.updateFailureCount > 0 && (
-                          <span className={styles.updateNotice}>
-                            {entry.updateFailureCount}{" "}
-                            {entry.updateFailureCount === 1
-                              ? "copy not updated"
-                              : "copies not updated"}
-                          </span>
-                        )}
+                        {entry.updateFailureCount > 0 &&
+                          entry.updateFailures.length === 0 && (
+                            <span className={styles.updateNotice}>
+                              {entry.updateFailureCount}{" "}
+                              {entry.updateFailureCount === 1
+                                ? "copy not updated"
+                                : "copies not updated"}
+                            </span>
+                          )}
                       </strong>
                       <time
                         dateTime={new Date(
@@ -535,6 +574,9 @@ export function HistoryList() {
 }
 function Detail({ id, theme }: { id: string; theme: Theme }) {
   const [params] = useSearchParams();
+  useEffect(() => {
+    returnRows.set(params.toString(), id);
+  }, [id, params]);
   const bot = useBot();
   const { beginEdit } = useDraft();
   const navigate = useNavigate();
@@ -616,7 +658,11 @@ function Detail({ id, theme }: { id: string; theme: Theme }) {
           {query.data?.lastEditedAt && (
             <p>Last edited {date(query.data.lastEditedAt)}</p>
           )}
-          <Link to={`/history?${params}`} aria-keyshortcuts="Escape">
+          <Link
+            to={`/history?${params}`}
+            state={{ historyBack: true }}
+            aria-keyshortcuts="Escape"
+          >
             ← Back to history{" "}
             <kbd data-k="back" aria-hidden="true">
               Esc
@@ -644,7 +690,9 @@ function Detail({ id, theme }: { id: string; theme: Theme }) {
               aria-describedby="edit-availability"
               onClick={() => {
                 beginEdit(query.data);
-                void navigate("/");
+                void navigate("/", {
+                  state: { historyReturn: `/history/${id}?${params}` },
+                });
               }}
             >
               Edit
@@ -758,7 +806,10 @@ function Detail({ id, theme }: { id: string; theme: Theme }) {
                   earlier version.
                 </p>
               )}
-              <div className={styles.preview} data-theme={theme}>
+              <div
+                className={`${styles.preview} ${styles.historyPreview}`}
+                data-theme={theme}
+              >
                 <DiscordPreview
                   draft={draft}
                   bot={bot.data}
@@ -783,7 +834,7 @@ function Detail({ id, theme }: { id: string; theme: Theme }) {
               {query.data.targets.some(
                 (t) => t.status === "sent" && t.publishStatus === "failed",
               ) && (
-                <p className={styles.updateNotice}>
+                <p className={styles.publicationNotice}>
                   Some announcements were not published. Use Retry publish on
                   those copies.
                 </p>
@@ -829,22 +880,24 @@ function Detail({ id, theme }: { id: string; theme: Theme }) {
                       {target.error && <p>{target.error.message}</p>}
                       <ForumReceipt target={target} />
                       <PublishOutcome target={target} />
-                      {target.status === "failed" && !target.messageId && (
-                        <button
-                          disabled={
-                            retrying ||
-                            query.data.status === "sending" ||
-                            query.data.edit?.status === "sending"
-                          }
-                          onClick={() => void retryCopy(target.id)}
-                        >
-                          Retry delivery
-                          <span className="visually-hidden">
-                            {" "}
-                            to #{target.channelName || target.channelId}
-                          </span>
-                        </button>
-                      )}
+                      {target.status === "failed" &&
+                        !target.messageId &&
+                        !target.error?.code.startsWith("FORUM_") && (
+                          <button
+                            disabled={
+                              retrying ||
+                              query.data.status === "sending" ||
+                              query.data.edit?.status === "sending"
+                            }
+                            onClick={() => void retryCopy(target.id)}
+                          >
+                            Retry send
+                            <span className="visually-hidden">
+                              {" "}
+                              to #{target.channelName || target.channelId}
+                            </span>
+                          </button>
+                        )}
                       {update && (
                         <div
                           className={styles.updateResult}

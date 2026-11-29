@@ -60,12 +60,13 @@ test("edit a history message across two channels", async ({ page }) => {
   await expect(page.getByText("Updated", { exact: true })).toHaveCount(1);
   await expect(page.getByText("Failed", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Close editor", exact: true }).click();
+  await expect(page).toHaveURL(/\/history\/[^?]+/);
   await page.getByRole("link", { name: "History", exact: true }).click();
   await page
     .getByRole("searchbox", { name: "Search history" })
     .fill(`${title} revised`);
   const entry = page.getByRole("link", { name: new RegExp(title) });
-  await expect(entry).toContainText("1 copy not updated");
+  await expect(entry).toContainText("#news not updated");
   await expect(entry).toContainText("All sent");
   await entry.click();
   // Other specs' entries in the shared history can say "Last edited" too.

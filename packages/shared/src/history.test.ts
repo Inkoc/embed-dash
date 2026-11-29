@@ -50,3 +50,23 @@ test("schedule dates are limited to a year ahead", async () => {
       .success,
   ).toBe(true);
 });
+
+test("button-only headlines name the first linked resource", () => {
+  const message = {
+    ...payload(),
+    components: [
+      {
+        type: 1 as const,
+        components: [
+          {
+            type: 2 as const,
+            style: 5 as const,
+            label: "Read the guide",
+            url: "https://example.com",
+          },
+        ],
+      },
+    ],
+  };
+  expect(messageTitle(message)).toBe("Read the guide");
+});

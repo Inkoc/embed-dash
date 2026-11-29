@@ -1,6 +1,7 @@
 import { attachmentReference, linkProblem } from "./links.js";
 import { z } from "zod";
 import {
+  completeButtonRows,
   buttonLimits,
   buttonRowDraftSchema,
   buttonProblems,
@@ -890,6 +891,8 @@ export const historyFiltersSchema = z
     path: ["to"],
   });
 export const historyEntrySchema = z.object({
+  deliveryFailures: z.array(z.string()).default([]),
+  updateFailures: z.array(z.string()).default([]),
   forumTags: z.array(z.string()).optional(),
   publishFailureCount: z.number().optional(),
   scheduledAt: z.number().nullable().optional(),
@@ -969,7 +972,12 @@ export function messageTitle(payload: MessagePayload): string {
     payload.embeds.find((embed) => embed.title.trim())?.title ||
     line(payload.content) ||
     payload.embeds.map((embed) => line(embed.description)).find(Boolean) ||
-    "Untitled message"
+    completeButtonRows(payload.components)
+      .flatMap((row) => row.components)
+      .find((button) => button.label.trim())?.label ||
+    (completeButtonRows(payload.components).length
+      ? "Linked resources"
+      : "Untitled message")
   );
 }
 
