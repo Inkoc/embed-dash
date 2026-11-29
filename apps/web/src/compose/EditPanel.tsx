@@ -396,7 +396,9 @@ const useWide = () =>
 /** Scrolls an update's outcome into view, gliding unless motion is reduced. */
 const bringIntoView = (element: HTMLElement | null) =>
   element?.scrollIntoView?.({
-    block: "nearest",
+    // From its top: an outcome taller than the room between the sticky bars
+    // (a short phone with large text) would otherwise start under the header.
+    block: "start",
     behavior: window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
       ? "auto"
       : "smooth",
@@ -476,6 +478,7 @@ function UpdateOutcome() {
                   retrying={false}
                   disabled={busy}
                   onRetry={() => void retry(t.id)}
+                  retryLabel="Retry update"
                 />
               </li>
             ))}

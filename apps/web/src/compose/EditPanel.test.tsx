@@ -510,10 +510,14 @@ test("reopening restores unfinished updates and retry never reveals unrelated ea
   expect(screen.getByText("Deleted in Discord")).toBeVisible();
   expect(screen.queryByText("Updated", { exact: true })).toBeNull();
   expect(screen.getAllByRole("button", { name: /Retry/ })).toHaveLength(1);
-  fireEvent.click(screen.getByRole("button", { name: /Retry #schedule/ }));
+  fireEvent.click(
+    screen.getByRole("button", { name: /^Retry update #schedule/ }),
+  );
   expect(await screen.findByText("Updated", { exact: true })).toBeVisible();
   expect(screen.getAllByText("Updated", { exact: true })).toHaveLength(1);
-  expect(screen.queryByRole("button", { name: /Retry #schedule/ })).toBeNull();
+  expect(
+    screen.queryByRole("button", { name: /^Retry update #schedule/ }),
+  ).toBeNull();
 });
 
 test("a completed save refreshes the header and removes newly deleted copies from the count", async () => {

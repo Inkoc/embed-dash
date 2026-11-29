@@ -127,6 +127,8 @@ export function TopBar({
   onShowShortcuts,
   editing,
 }: Props) {
+  // A sent message is edited on its way back to History, where it was opened.
+  const active = editing ? "history" : view;
   const header = useRef<HTMLElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const end = useRef<HTMLDivElement>(null);
@@ -210,7 +212,7 @@ export function TopBar({
           <span data-shed-label="brand">embed-dash</span>
         </Link>
         <nav aria-label="Main" className={styles.views}>
-          <Segmented activeKey={view}>
+          <Segmented activeKey={active}>
             {views
               .filter((item) => !editing || item.view !== "send")
               .map((item) => (
@@ -218,8 +220,8 @@ export function TopBar({
                   key={item.view}
                   to={item.to}
                   className={segmentedItem}
-                  aria-current={item.view === view ? "page" : undefined}
-                  data-active={item.view === view || undefined}
+                  aria-current={item.view === active ? "page" : undefined}
+                  data-active={item.view === active || undefined}
                 >
                   {item.label}
                 </Link>

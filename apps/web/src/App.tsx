@@ -161,7 +161,7 @@ function Shell() {
       />
       {editing && <EditGuard />}
       <EditProvider key={editing?.id ?? "draft"}>
-        <main id="main">
+        <main id="main" data-view={view}>
           <h1 className="visually-hidden">embed-dash</h1>
           <BotStatus variant="notice" />
           <div

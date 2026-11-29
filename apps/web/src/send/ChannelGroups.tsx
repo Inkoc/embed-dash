@@ -1,4 +1,12 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from "react";
 import {
   channelGroupLimits,
   type ChannelGroup,
@@ -7,6 +15,7 @@ import {
 import {
   BookmarkPlus,
   Check,
+  ChevronsLeft,
   CircleAlert,
   Ellipsis,
   Layers,
@@ -58,6 +67,81 @@ type Note =
 const channels = (n: number) => (n === 1 ? "1 channel" : `${n} channels`);
 const servers = (n: number) => (n === 1 ? "1 server" : `${n} servers`);
 
+/** How many groups lie wholly or partly past each end of the strip. */
+interface Hidden {
+  before: number;
+  after: number;
+}
+
+function hiddenGroups(strip: HTMLElement): Hidden {
+  const edge = strip.getBoundingClientRect();
+  const hidden = { before: 0, after: 0 };
+  for (const group of strip.querySelectorAll("[data-group]")) {
+    const box = group.getBoundingClientRect();
+    if (box.right > edge.right + 0.5) hidden.after++;
+    else if (box.left < edge.left - 0.5) hidden.before++;
+  }
+  return hidden;
+}
+
+/**
+ * Keeps count of the groups scrolled out of the strip. A clipped edge alone
+ * doesn't say there is more, and overlay scrollbars only show while scrolling.
+ */
+function useHidden(strip: RefObject<HTMLDivElement | null>, groups: unknown) {
+  const [hidden, setHidden] = useState<Hidden>({ before: 0, after: 0 });
+  useLayoutEffect(() => {
+    const element = strip.current;
+    if (!element) return;
+    const measure = () => {
+      const next = hiddenGroups(element);
+      setHidden((current) =>
+        current.before === next.before && current.after === next.after
+          ? current
+          : next,
+      );
+    };
+    measure();
+    element.addEventListener("scroll", measure, { passive: true });
+    const resized =
+      typeof ResizeObserver === "undefined"
+        ? null
+        : new ResizeObserver(measure);
+    resized?.observe(element);
+    if (!resized) addEventListener("resize", measure);
+    return () => {
+      element.removeEventListener("scroll", measure);
+      resized?.disconnect();
+      removeEventListener("resize", measure);
+    };
+  }, [strip, groups]);
+  return hidden;
+}
+
+const glide = (): ScrollBehavior =>
+  window.matchMedia?.("(prefers-reduced-motion: reduce)").matches
+    ? "auto"
+    : "smooth";
+
+/** Brings the first group cut off at the end to the start of the strip, or goes back to the first. */
+function page(strip: HTMLElement, forward: boolean) {
+  if (!forward) {
+    strip.scrollTo?.({ left: 0, behavior: glide() });
+    return;
+  }
+  const edge = strip.getBoundingClientRect();
+  const next = [...strip.querySelectorAll("[data-group]")].find(
+    (group) => group.getBoundingClientRect().right > edge.right + 0.5,
+  );
+  if (!next) return;
+  // Short of the edge by the strip's padding, so the group's focus ring shows.
+  const inset = parseFloat(getComputedStyle(strip).paddingLeft) || 0;
+  strip.scrollBy?.({
+    left: next.getBoundingClientRect().left - edge.left - inset,
+    behavior: glide(),
+  });
+}
+
 /**
  * Saved sets of channels, above the quick picks. Selecting a group adds its
  * channels to the ticked ones, like the other picks; an unavailable channel
@@ -78,6 +162,9 @@ export function ChannelGroups({
   const [note, setNote] = useState<Note | null>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
   const label = useRef<HTMLSpanElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  const stripId = useId();
+  const hidden = useHidden(strip, groups.data);
 
   const states = useMemo(
     () =>
@@ -147,75 +234,110 @@ export function ChannelGroups({
         <span ref={label} id={labelId} className={styles.label} tabIndex={-1}>
           Groups
         </span>
-        <div className={styles.strip}>
-          {groups.isPending ? (
-            <>
-              <span className="visually-hidden" role="status">
-                Loading channel groups…
-              </span>
-              <span className={styles.skel} aria-hidden="true" />
-              <span className={styles.skel} aria-hidden="true" />
-            </>
-          ) : groups.isError ? (
-            <span className={styles.failed}>
-              <CircleAlert aria-hidden="true" />
-              <span role="alert">
-                {asAppError("load-groups", groups.error).message}
-              </span>
-              <button
-                type="button"
-                className={pickStyles.pick}
-                onClick={() => void groups.refetch()}
-                disabled={groups.isFetching}
-              >
-                <RefreshCw aria-hidden="true" />
-                {groups.isFetching ? "Retrying…" : "Retry"}
-              </button>
-            </span>
-          ) : (
-            groups.data.map((group) => {
-              const state = states.get(group.id)!;
-              const skipped = state.entries.length - state.available.length;
-              return (
-                <span key={group.id} className={styles.group}>
-                  <button
-                    type="button"
-                    className={`${pickStyles.pick} ${styles.apply}`}
-                    disabled={!state.available.length || locked}
-                    onClick={() => apply(group, state)}
-                  >
-                    <Layers aria-hidden="true" />
-                    <span className={styles.name}>{group.name}</span>
-                    <span className={pickStyles.n} aria-hidden="true">
-                      {skipped
-                        ? `${state.available.length}/${state.entries.length}`
-                        : state.entries.length}
-                    </span>
-                    {skipped > 0 && (
-                      <Lock className={styles.lock} aria-hidden="true" />
-                    )}
-                    <span className="visually-hidden">
-                      {" "}
-                      (
-                      {state.available.length
-                        ? `${channels(state.available.length)}${skipped ? `, ${skipped} unavailable` : ""}`
-                        : `${channels(state.entries.length)}, all unavailable`}
-                      )
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    className={styles.more}
-                    aria-haspopup="dialog"
-                    aria-label={`Open group ${group.name}`}
-                    title={`Open group ${group.name}`}
-                    onClick={() => setOpen(group.id)}
-                  >
-                    <Ellipsis aria-hidden="true" />
-                  </button>
+        <div className={styles.lane}>
+          <div ref={strip} id={stripId} className={styles.strip}>
+            {groups.isPending ? (
+              <>
+                <span className="visually-hidden" role="status">
+                  Loading channel groups…
                 </span>
-              );
-            })
+                <span className={styles.skel} aria-hidden="true" />
+                <span className={styles.skel} aria-hidden="true" />
+              </>
+            ) : groups.isError ? (
+              <span className={styles.failed}>
+                <CircleAlert aria-hidden="true" />
+                <span role="alert">
+                  {asAppError("load-groups", groups.error).message}
+                </span>
+                <button
+                  type="button"
+                  className={pickStyles.pick}
+                  onClick={() => void groups.refetch()}
+                  disabled={groups.isFetching}
+                >
+                  <RefreshCw aria-hidden="true" />
+                  {groups.isFetching ? "Retrying…" : "Retry"}
+                </button>
+              </span>
+            ) : (
+              groups.data.map((group) => {
+                const state = states.get(group.id)!;
+                const skipped = state.entries.length - state.available.length;
+                return (
+                  <span key={group.id} className={styles.group} data-group>
+                    <button
+                      type="button"
+                      className={`${pickStyles.pick} ${styles.apply}`}
+                      disabled={!state.available.length || locked}
+                      onClick={() => apply(group, state)}
+                    >
+                      <Layers aria-hidden="true" />
+                      <span className={styles.name}>{group.name}</span>
+                      <span className={pickStyles.n} aria-hidden="true">
+                        {skipped
+                          ? `${state.available.length}/${state.entries.length}`
+                          : state.entries.length}
+                      </span>
+                      {skipped > 0 && (
+                        <Lock className={styles.lock} aria-hidden="true" />
+                      )}
+                      <span className="visually-hidden">
+                        {" "}
+                        (
+                        {state.available.length
+                          ? `${channels(state.available.length)}${skipped ? `, ${skipped} unavailable` : ""}`
+                          : `${channels(state.entries.length)}, all unavailable`}
+                        )
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.more}
+                      aria-haspopup="dialog"
+                      aria-label={`Open group ${group.name}`}
+                      title={`Open group ${group.name}`}
+                      onClick={() => setOpen(group.id)}
+                    >
+                      <Ellipsis aria-hidden="true" />
+                    </button>
+                  </span>
+                );
+              })
+            )}
+          </div>
+          {groups.isSuccess && (hidden.after > 0 || hidden.before > 0) && (
+            <button
+              type="button"
+              className={`${styles.quiet} ${styles.overflow}`}
+              aria-controls={stripId}
+              // The visible words with the noun they stand for.
+              aria-label={
+                hidden.after > 0
+                  ? `+${hidden.after} more ${hidden.after === 1 ? "group" : "groups"}`
+                  : "Back to first group"
+              }
+              onClick={() =>
+                strip.current && page(strip.current, hidden.after > 0)
+              }
+            >
+              {/*
+               * Every label it can show shares one cell, so the button is as
+               * wide as the widest whichever is showing. A label that changed
+               * its width would resize the strip, which changes what is
+               * hidden, which changes the label back.
+               */}
+              <span className={styles.labels}>
+                <span data-shown={hidden.after > 0 || undefined}>
+                  +{hidden.after || groups.data.length} more
+                </span>
+                <span data-shown={hidden.after === 0 || undefined}>
+                  <ChevronsLeft aria-hidden="true" />
+                  Back to first
+                </span>
+                <span>+{groups.data.length} more</span>
+              </span>
+            </button>
           )}
         </div>
         {catalogue && (

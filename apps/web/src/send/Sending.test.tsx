@@ -419,7 +419,9 @@ test("Retry failed re-sends to the failed channels only and updates the slips", 
 
   // One slip's own Retry sends just that target.
   fireEvent.click(
-    within(tray()).getByRole("button", { name: "Retry #news in Lanternfall" }),
+    within(tray()).getByRole("button", {
+      name: "Retry send #news in Lanternfall",
+    }),
   );
   await waitFor(() => expect(tray()).toHaveTextContent("1 failed"));
   expect(sendRequests().at(-1)).toEqual({
@@ -478,17 +480,21 @@ test("editing the message after a send clears the already-received marks", async
   expect(general).not.toHaveAccessibleDescription(/Already has this message/);
 });
 
-test("Compose a new message asks first, then clears the draft, the selection and the delivery options", async () => {
+test("after a send with a failure, Compose a new message asks first, then clears the draft, the selection and the delivery options", async () => {
   draftWith({ content: "Patch day" });
   serve({
     id: "s1",
     status: "done",
-    targets: [target("t1", "1", "10", "general")],
+    targets: [
+      target("t1", "1", "10", "general"),
+      target("t2", "1", "11", "news", "failed", "MISSING_PERMISSION"),
+    ],
   });
   renderSend();
   fireEvent.click(await screen.findByRole("checkbox", { name: "general" }));
+  fireEvent.click(screen.getByRole("checkbox", { name: "news" }));
   fireEvent.click(screen.getByRole("checkbox", { name: /Send silently/ }));
-  await startSending("Send to 1 channel");
+  await startSending("Send to 2 channels");
   const next = await within(tray()).findByRole("button", {
     name: "Compose a new message",
   });
@@ -497,11 +503,11 @@ test("Compose a new message asks first, then clears the draft, the selection and
   const dialog = await screen.findByRole("dialog");
   expect(dialog).toHaveTextContent("Start a new message?");
   expect(dialog).toHaveTextContent(
-    "This clears the composer and takes the 1 channel out of the tray. The copies already posted stay in Discord.",
+    "This clears the composer and takes the 2 channels out of the tray. The copies already posted stay in Discord.",
   );
   expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
   fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
-  expect(tray()).toHaveTextContent("1 sent.");
+  expect(tray()).toHaveTextContent("1 sent, 1 failed.");
   expect(localStorage.getItem("embed-dash:draft")).toContain("Patch day");
 
   fireEvent.click(next);
@@ -524,6 +530,28 @@ test("Compose a new message asks first, then clears the draft, the selection and
   expect(
     screen.getByRole("checkbox", { name: /Send silently/ }),
   ).not.toBeChecked();
+});
+
+test("after a send where every copy arrived, Compose a new message starts over without asking", async () => {
+  draftWith({ content: "Patch day" });
+  serve({
+    id: "s1",
+    status: "done",
+    targets: [target("t1", "1", "10", "general")],
+  });
+  renderSend();
+  fireEvent.click(await screen.findByRole("checkbox", { name: "general" }));
+  await startSending("Send to 1 channel");
+  fireEvent.click(
+    await within(tray()).findByRole("button", {
+      name: "Compose a new message",
+    }),
+  );
+  expect(screen.queryByRole("dialog")).toBeNull();
+  expect(await screen.findByText("Compose view")).toBeInTheDocument();
+  await waitFor(() =>
+    expect(localStorage.getItem("embed-dash:draft")).not.toContain("Patch day"),
+  );
 });
 
 test("a refused bot token reads as such in the summary", async () => {
@@ -1200,5 +1228,47 @@ test.each([
     ).toBe(publishFailed);
     expect(note).not.toHaveTextContent("Every copy arrived.");
     expect(note.textContent?.includes("1 not published")).toBe(publishFailed);
+  },
+);
+
+test.each([
+  { publishStatus: "published", asks: false },
+  { publishStatus: "pending", asks: true },
+  { publishStatus: "publishing", asks: true },
+  { publishStatus: "failed", asks: true },
+] as const)(
+  "with every copy sent and publishing $publishStatus, Compose a new message asks first: $asks",
+  async ({ publishStatus, asks }) => {
+    draftWith({ content: "Community notice" });
+    serve({
+      id: "s1",
+      status: "done",
+      targets: [
+        {
+          ...target("t1", "1", "11", "news"),
+          publishStatus,
+          publishError: publishStatus === "failed" ? "Refused." : null,
+        },
+      ],
+    });
+    renderSend();
+    fireEvent.click(await screen.findByRole("checkbox", { name: "news" }));
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: /Publish to following servers/ }),
+    );
+    await startSending("Send to 1 channel");
+    fireEvent.click(
+      await within(tray()).findByRole("button", {
+        name: "Compose a new message",
+      }),
+    );
+    if (asks)
+      expect(await screen.findByRole("dialog")).toHaveTextContent(
+        "Start a new message?",
+      );
+    else {
+      expect(screen.queryByRole("dialog")).toBeNull();
+      expect(await screen.findByText("Compose view")).toBeInTheDocument();
+    }
   },
 );

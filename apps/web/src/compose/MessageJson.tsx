@@ -245,7 +245,7 @@ export function MessageJson({
                   else setPending(result);
                 }}
               >
-                Replace draft
+                Import
               </button>
             ) : (
               <>

@@ -211,11 +211,14 @@ export function SlipDetail({
   retrying,
   disabled,
   onRetry,
+  retryLabel = "Retry send",
 }: {
   target: SendTarget;
   retrying: boolean;
   disabled: boolean;
   onRetry: () => void;
+  /** The visible verb; the channel's name is added for screen readers. */
+  retryLabel?: string;
 }) {
   const name = `#${target.channelName} in ${target.guildName}`;
   if (retrying) return null;
@@ -250,7 +253,7 @@ export function SlipDetail({
         {target.status === "failed" ? (
           <button type="button" disabled={disabled} onClick={onRetry}>
             <RotateCcw aria-hidden="true" />
-            Retry <span className="visually-hidden">{name}</span>
+            {retryLabel} <span className="visually-hidden">{name}</span>
           </button>
         ) : (
           <a
@@ -367,6 +370,21 @@ export function SendControls({
   if (result) {
     const outcome = tally(result);
     const channels = new Set(result.targets.map((t) => t.channelId)).size;
+    // When every copy arrived (and every asked-for publish succeeded), the message is
+    // safe in History and nothing in the tray needs a retry, so there is
+    // nothing to lose by starting over at once.
+    const complete =
+      !busy &&
+      result.targets.every(
+        (t) =>
+          t.status === "sent" &&
+          (t.publishStatus == null || t.publishStatus === "published"),
+      );
+    const composeNew = () => {
+      setRestarting(false);
+      startOver();
+      void navigate("/");
+    };
     return (
       <div className={styles.controls} data-controls>
         {alert}
@@ -387,7 +405,7 @@ export function SendControls({
             type="button"
             className={outcome.failed > 0 || busy ? styles.again : styles.go}
             disabled={!!busy}
-            onClick={() => setRestarting(true)}
+            onClick={() => (complete ? composeNew() : setRestarting(true))}
           >
             <SquarePen aria-hidden="true" />
             Compose a new message
@@ -408,11 +426,7 @@ export function SendControls({
           title="Start a new message?"
           confirmLabel="Clear and compose"
           onCancel={() => setRestarting(false)}
-          onConfirm={() => {
-            setRestarting(false);
-            startOver();
-            void navigate("/");
-          }}
+          onConfirm={composeNew}
         >
           <p>
             This clears the composer and takes the{" "}

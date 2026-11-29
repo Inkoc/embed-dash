@@ -9,6 +9,14 @@
   align-items: center;
   gap: var(--space-2);
 }
+/* the strip and, when groups are scrolled out of it, the control that brings them in */
+.lane {
+  display: flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
 /*
  * The groups stay one line however many there are, scrolling sideways, so
  * the sticky search above the catalogue never grows with them. The inset
@@ -31,9 +39,29 @@
 .strip > * {
   flex: none;
 }
-.row > button {
+.row > button,
+.overflow {
   flex: none;
   white-space: nowrap;
+}
+.labels {
+  display: grid;
+  font-variant-numeric: tabular-nums;
+}
+.labels > * {
+  display: inline-flex;
+  grid-area: 1 / 1;
+  align-items: center;
+  gap: var(--space-1);
+  justify-content: center;
+  visibility: hidden;
+}
+.labels > [data-shown] {
+  visibility: visible;
+}
+.overflow svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
 }
 .label:focus {
   outline: none;
@@ -273,7 +301,7 @@
   .row > button {
     margin-left: auto;
   }
-  .strip {
+  .lane {
     order: 1;
     flex-basis: 100%;
   }

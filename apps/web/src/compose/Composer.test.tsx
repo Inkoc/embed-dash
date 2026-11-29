@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { URL as NodeURL } from "node:url";
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -192,6 +193,33 @@ test("embeds are added, duplicated, reordered and removed with buttons", () => {
   fireEvent.click(button(/^Remove\s*embed 1$/));
   expect(screen.queryAllByLabelText("Title", { exact: true })).toHaveLength(0);
   expect(document.activeElement).toBe(button("Add embed"));
+});
+
+test("a press that leaves an empty new field still clicks the control it started on", () => {
+  vi.useFakeTimers();
+  try {
+    renderApp();
+    fireEvent.click(button("Add field"));
+    const name = document.activeElement as HTMLInputElement;
+    const problem = () => document.getElementById(`${name.id}-problem`);
+    const add = button("Add field");
+    // The press blurs the empty field; its problem waits for the press to end,
+    // so nothing moves the button out from under the pointer before the click.
+    fireEvent.pointerDown(add);
+    fireEvent.blur(name);
+    expect(problem()).toBeNull();
+    fireEvent.pointerUp(add);
+    fireEvent.click(add);
+    expect(screen.getByText("6 of 25")).toBeTruthy();
+    act(() => vi.runOnlyPendingTimers());
+    expect(problem()).not.toBeNull();
+    // Leaving without a press shows the problem at once, as before.
+    const next = document.activeElement as HTMLInputElement;
+    fireEvent.blur(next);
+    expect(document.getElementById(`${next.id}-problem`)).not.toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("fields are added, edited, reordered and removed", () => {
@@ -415,13 +443,13 @@ test("empty embeds can be dropped in one step from their problem", () => {
   expect(document.activeElement).not.toBe(document.body);
 });
 
-test("JSON import errors leave the draft and stored draft untouched; success lists unsupported fields", () => {
+test("JSON import errors leave the draft and stored draft untouched; success asks once, then lists what was left out", () => {
   renderApp();
   const original = localStorage.getItem("embed-dash:draft");
   fireEvent.click(button("Import JSON"));
   const dialog = screen.getByRole("dialog", { name: "Import message JSON" });
   const input = within(dialog).getByLabelText("Message JSON");
-  const submit = within(dialog).getByRole("button", { name: "Replace draft" });
+  const submit = within(dialog).getByRole("button", { name: "Import" });
   for (const value of [
     "{",
     '{"content":3}',
@@ -444,6 +472,10 @@ test("JSON import errors leave the draft and stored draft untouched; success lis
   const confirmation = screen.getByRole("dialog", {
     name: "Replace the current draft?",
   });
+  // One question, and its answer isn't the label that asked it.
+  expect(screen.getAllByRole("button", { name: "Replace draft" })).toHaveLength(
+    1,
+  );
   expect(localStorage.getItem("embed-dash:draft")).toBe(original);
   fireEvent.click(within(confirmation).getByRole("button", { name: "Cancel" }));
   expect(localStorage.getItem("embed-dash:draft")).toBe(original);
@@ -455,7 +487,11 @@ test("JSON import errors leave the draft and stored draft untouched; success lis
     screen.queryByRole("dialog", { name: "Import message JSON" }),
   ).toBeNull();
   expect(screen.queryByRole("button", { name: "Replace draft" })).toBeNull();
-  expect(screen.getByText("Unsupported component: row 1.")).toBeTruthy();
+  expect(
+    screen.getByText(
+      "Component 1 was left out: only rows of link buttons are supported.",
+    ),
+  ).toBeTruthy();
   expect(document.activeElement).toBe(document.getElementById("json-result"));
   expect(field(/^Message text/).value).toBe("Imported announcement");
   expect(preview().textContent).toContain("Imported announcement");
@@ -474,7 +510,7 @@ test("JSON file import reads locally and export provides copy feedback and a dow
     target: { files: [file] },
   });
   await screen.findByText("File ready to import.");
-  fireEvent.click(button("Replace draft"));
+  fireEvent.click(button("Import"));
   expect(screen.queryByRole("dialog")).toBeNull();
   fireEvent.click(button("Export JSON"));
   expect(
@@ -552,7 +588,7 @@ test("the import note goes once the imported draft is edited or cleared", () => 
     fireEvent.change(screen.getByLabelText("Message JSON"), {
       target: { value: JSON.stringify({ content }) },
     });
-    fireEvent.click(button("Replace draft"));
+    fireEvent.click(button("Import"));
     const confirm = screen.queryByRole("dialog", {
       name: "Replace the current draft?",
     });

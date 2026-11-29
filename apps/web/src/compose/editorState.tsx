@@ -2,7 +2,9 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -59,9 +61,46 @@ export function EditorStateProvider({ children }: { children: ReactNode }) {
       return next;
     });
   }, []);
-  const touch = useCallback((id: string) => {
-    setTouched((ids) => (ids.has(id) ? ids : new Set(ids).add(id)));
+  const mark = useCallback((marked: string[]) => {
+    setTouched((ids) =>
+      marked.every((id) => ids.has(id)) ? ids : new Set([...ids, ...marked]),
+    );
   }, []);
+  // A control left by pressing another one shows its problem only once the
+  // press ends. Shown on blur, mid-press, the message would push the pressed
+  // control (an add button under the empty field just added) out from under
+  // the pointer, and its click would be lost.
+  const pressed = useRef(false);
+  const waiting = useRef<string[]>([]);
+  useEffect(() => {
+    let timer = 0;
+    const down = () => {
+      pressed.current = true;
+    };
+    const up = () => {
+      pressed.current = false;
+      if (!waiting.current.length) return;
+      const ids = waiting.current.splice(0);
+      // After the click this release produces, which follows in the same task.
+      timer = window.setTimeout(() => mark(ids));
+    };
+    addEventListener("pointerdown", down, true);
+    for (const type of ["pointerup", "pointercancel", "keydown"])
+      addEventListener(type, up, true);
+    return () => {
+      clearTimeout(timer);
+      removeEventListener("pointerdown", down, true);
+      for (const type of ["pointerup", "pointercancel", "keydown"])
+        removeEventListener(type, up, true);
+    };
+  }, [mark]);
+  const touch = useCallback(
+    (id: string) => {
+      if (pressed.current) waiting.current.push(id);
+      else mark([id]);
+    },
+    [mark],
+  );
   const focusAfter = useCallback((id: string, change: () => void) => {
     flushSync(change);
     focusById(id);
