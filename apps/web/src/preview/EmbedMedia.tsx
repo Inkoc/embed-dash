@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ImageOff } from "lucide-react";
 import { isAcceptedLink, type AttachmentDraft } from "@embed-dash/shared";
-import { previewSource } from "./media";
+import { keptInDiscord, previewSource } from "./media";
 import styles from "./DiscordPreview.module.css";
 
 type Kind = "image" | "thumbnail" | "authorIcon" | "footerIcon";
@@ -49,16 +49,23 @@ export function Media({
   if (src === null) return null;
   const [width, height] = sizes[kind];
   const label = labels[kind];
-  if (!src || failed === src)
+  if (!src || failed === src) {
+    // Not a failure: the file is in Discord, and the edit keeps it.
+    const kept = keptInDiscord(url.trim(), attachments);
     return (
       <span
         className={`${styles[kind]} ${styles.broken}`}
         role={label ? "img" : undefined}
-        aria-label={label ? `${label} (didn’t load)` : undefined}
+        aria-label={
+          label
+            ? `${label} (${kept ? "kept in Discord, not shown here" : "didn’t load"})`
+            : undefined
+        }
       >
         {label && <ImageOff aria-hidden="true" />}
       </span>
     );
+  }
   return (
     <img
       className={styles[kind]}

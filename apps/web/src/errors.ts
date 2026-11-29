@@ -1,6 +1,7 @@
 import {
   channelGroupLimits,
   channelGroupNameMax,
+  importErrors,
   templateNameMax,
 } from "@embed-dash/shared";
 
@@ -30,6 +31,7 @@ export type Action =
   | "edit"
   | "retry-edit"
   | "follow-edit"
+  | "import-message"
   | "upload"
   | "sign-in"
   | "sign-out";
@@ -53,6 +55,7 @@ const lead: Record<Action, string> = {
   edit: "Couldn’t update the message",
   "retry-edit": "Couldn’t retry the update",
   "follow-edit": "Couldn’t check on the update",
+  "import-message": "Couldn’t open the message",
   upload: "Couldn’t upload the file",
   "sign-in": "Couldn’t sign in",
   "sign-out": "Couldn’t sign out",
@@ -179,8 +182,15 @@ export function describeFailure(
         ? "a file needed for this update is no longer on the server, so nothing was changed. Remove or replace it in the editor."
         : "the server found a problem with the message, so nothing was changed. Check it in the editor."
       : null;
+  // The server's wording for a message that can't be opened is specific to the
+  // link, so it is the cause; the lead only names the action.
+  const importCause =
+    action === "import-message" && code && code in importErrors
+      ? (said ?? importErrors[code as keyof typeof importErrors])
+      : null;
   const cause =
     editMessageCause ||
+    (importCause && importCause[0]!.toLowerCase() + importCause.slice(1)) ||
     (code && byCode[code]) ||
     (status >= 500 && !fromApp
       ? "embed-dash didn’t answer. It may be offline or restarting; check that it’s running, then retry."

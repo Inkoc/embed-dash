@@ -274,6 +274,27 @@ test("side colour takes a picked or typed hex", () => {
   expect(hex.value).toBe("#00FF00");
 });
 
+test("a new embed starts with the default colour, which can be cleared to none and set again", () => {
+  renderApp();
+  const hex = field("Side colour") as HTMLInputElement;
+  expect(hex.value).toBe("#E8A33D");
+  fireEvent.click(screen.getByRole("button", { name: "No colour" }));
+  expect(hex.value).toBe("");
+  expect(hex.placeholder).toBe("None");
+  expect(document.activeElement).toBe(hex);
+  expect(hex.getAttribute("aria-invalid")).toBeNull();
+  expect(screen.queryByRole("button", { name: "No colour" })).toBeNull();
+  // Blurring the empty field keeps it empty and raises no problem.
+  fireEvent.blur(hex);
+  expect(hex.value).toBe("");
+  expect(document.getElementById(`${hex.id}-problem`)).toBeNull();
+  fireEvent.change(screen.getByLabelText("Pick the side colour"), {
+    target: { value: "#00ff00" },
+  });
+  expect(hex.value).toBe("#00FF00");
+  expect(screen.getByRole("button", { name: "No colour" })).toBeTruthy();
+});
+
 test("the formatting toolbar and shortcuts write Discord markdown", () => {
   renderApp();
   const description = field("Description") as HTMLTextAreaElement;

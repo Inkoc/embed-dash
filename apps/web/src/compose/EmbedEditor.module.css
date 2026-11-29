@@ -84,6 +84,23 @@
   border: 0;
   border-radius: var(--radius-xs);
 }
+/* no colour: the swatch steps back, since the field's own "None" already says so */
+.swatch[data-none] {
+  opacity: 0.5;
+  border-style: dashed;
+}
+.noColour {
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-weight: var(--weight-label);
+  cursor: pointer;
+}
+.noColour:hover {
+  text-decoration: underline;
+}
 .hex {
   width: calc(8ch + var(--space-3) * 2);
   min-height: var(--tap);

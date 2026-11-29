@@ -37,6 +37,7 @@ import { safeErrorDetails, deliveryFailure, discordFailure } from "./errors.js";
 import { discordMessage, searchText, messageTitle } from "./payload.js";
 import { sends, sendTargets, editRuns } from "./schema.js";
 import { createUploadStore } from "./uploads.js";
+import { registerImport } from "./importMessage.js";
 
 type Discord = {
   createForum: ReturnType<
@@ -52,7 +53,10 @@ type Discord = {
     files: readonly MessageFile[],
     retained: readonly { id: string; filename: string }[],
   ) => Promise<DiscordMessage>;
-  listGuilds: () => Promise<GuildsResponse>;
+  listGuilds: (options?: { refresh?: boolean }) => Promise<GuildsResponse>;
+  getBot: () => Promise<{ id: string }>;
+  getChannel: (channelId: string) => Promise<unknown>;
+  getMessage: (channelId: string, messageId: string) => Promise<unknown>;
   createMessage: (
     channelId: string,
     body: ReturnType<typeof discordMessage>,
@@ -294,6 +298,7 @@ export async function registerSends(
     return {
       id,
       payload,
+      imported: send.imported,
       createdAt: send.createdAt,
       scheduledAt: send.scheduledAt,
       retainedUploads: payload.attachments
@@ -977,6 +982,7 @@ export async function registerSends(
       scheduled_at: number | null;
       last_edited_at: number | null;
       status: string;
+      imported: number;
       channel_count: number;
       unknown_count: number;
       update_failure_count: number;
@@ -1038,6 +1044,7 @@ export async function registerSends(
             .map(failureName),
           channelCount: row.channel_count,
           unconfirmed: row.unknown_count === row.channel_count,
+          imported: !!row.imported,
           updateFailureCount: row.update_failure_count,
           status: row.status,
         };
@@ -1530,5 +1537,19 @@ export async function registerSends(
     );
   registerRetry(false);
   registerRetry(true);
+  registerImport(app, {
+    sqlite,
+    discord,
+    readSend,
+    editBlock: (sendId) => {
+      const current = db.select().from(sends).where(eq(sends.id, sendId)).get();
+      if (!current || locked(current)) return "EDIT_IN_PROGRESS";
+      return editCopies(copiesFor(sendId)).length ? null : "COPIES_DELETED";
+    },
+    finish,
+    forgetDestinations: () => {
+      destinations = undefined;
+    },
+  });
   return { tick };
 }

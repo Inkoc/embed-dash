@@ -79,6 +79,10 @@ export function createDiscord(
     retained: readonly { id: string; filename: string }[],
   ) => Promise<DiscordMessage>;
   getBot: () => Promise<BotIdentity>;
+  /** Discord's channel object, as it answered; the caller checks its shape. */
+  getChannel: (channelId: string) => Promise<unknown>;
+  /** Discord's message object, as it answered; needs Read Message History. */
+  getMessage: (channelId: string, messageId: string) => Promise<unknown>;
   listGuilds: (options?: { refresh?: boolean }) => Promise<GuildsResponse>;
   /** Posts a message, with files as multipart `files[n]` beside `payload_json`; resolves to its ID. */
   createMessage: (
@@ -315,6 +319,10 @@ export function createDiscord(
       rateLimitPauses.delete(channelId);
     }
   }
+  const getChannel = (channelId: string) =>
+    client(rest).get(Routes.channel(channelId));
+  const getMessage = (channelId: string, messageId: string) =>
+    client(rest).get(Routes.channelMessage(channelId, messageId));
   async function publishMessage(channelId: string, messageId: string) {
     await client(rest).post(
       Routes.channelMessageCrosspost(channelId, messageId),
@@ -322,6 +330,8 @@ export function createDiscord(
   }
   return {
     getBot,
+    getChannel,
+    getMessage,
     listGuilds,
     createMessage,
     editMessage,

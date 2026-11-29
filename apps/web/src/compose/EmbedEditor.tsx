@@ -579,6 +579,7 @@ function ColourControl({
       <input
         type="color"
         className={styles.swatch}
+        data-none={embed.color === "" || undefined}
         aria-label="Pick the side colour"
         value={valid ? embed.color.toLowerCase() : "#000000"}
         onChange={(event) => onChange(event.target.value)}
@@ -586,6 +587,7 @@ function ColourControl({
       <input
         id={id}
         className={styles.hex}
+        placeholder="None"
         value={embed.color.toUpperCase()}
         spellCheck={false}
         autoComplete="off"
@@ -598,6 +600,18 @@ function ColourControl({
           touch(id);
         }}
       />
+      {embed.color !== "" && (
+        <button
+          type="button"
+          className={styles.noColour}
+          onClick={() => {
+            onChange("");
+            document.getElementById(id)?.focus();
+          }}
+        >
+          No colour
+        </button>
+      )}
       <Problem id={`${id}-problem`} message={problem} />
     </div>
   );

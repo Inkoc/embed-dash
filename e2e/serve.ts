@@ -64,6 +64,21 @@ const app = await createApp(
   },
 );
 app.get("/__test/messages", async () => fake.messages);
+// A bot message that exists in Discord without having been sent through the app, for specs that open one by its link.
+app.post("/api/test/seed-message", async (request) => {
+  const { channel, ...message } = request.body as { channel: string } & Omit<
+    Parameters<typeof fake.seed>[0],
+    "channelId"
+  >;
+  const seeded = fake.seed({ channelId: channel, ...message });
+  const guild = fakeGuilds.find((g) =>
+    g.channels.some((c) => c.id === channel),
+  )!;
+  return {
+    id: seeded.id,
+    link: `https://discord.com/channels/${guild.id}/${channel}/${seeded.id}`,
+  };
+});
 app.post("/api/test/edit-refusal", async () => {
   fake.failEdit(fakeGuilds[2].channels.find((c) => c.name === "news")!.id, {
     status: 403,

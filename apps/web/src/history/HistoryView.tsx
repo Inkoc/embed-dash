@@ -48,6 +48,8 @@ import {
   failureSummary,
 } from "./presentation";
 import { startSend } from "../send/sendApi";
+import { ImportFailure, openMessage } from "./importApi";
+import { OpenByLinkDialog } from "./OpenByLinkDialog";
 import type { Session } from "../shell/SessionGate";
 import type { Theme } from "../theme";
 import { FailureDetail } from "../ui/FailureDetail";
@@ -118,6 +120,51 @@ export function HistoryList() {
   );
   const [params, setParams] = useSearchParams();
   const location = useLocation();
+  const { beginEdit } = useDraft();
+  const navigate = useNavigate();
+  const client = useQueryClient();
+  const [opening, setOpening] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const [openError, setOpenError] = useState<ImportFailure | null>(null);
+  const openTrigger = useRef<HTMLButtonElement>(null);
+  // Closing the dialog while the server is still checking drops that answer.
+  const attempt = useRef(0);
+  const closeOpening = () => {
+    attempt.current += 1;
+    setOpening(false);
+    setChecking(false);
+    setOpenError(null);
+    requestAnimationFrame(() => openTrigger.current?.focus());
+  };
+  async function openByLink(reference: string) {
+    const mine = ++attempt.current;
+    setChecking(true);
+    setOpenError(null);
+    try {
+      const message = await openMessage(
+        reference,
+        client.getQueryData<Session>(["session"])?.csrfToken ?? "",
+      );
+      if (attempt.current !== mine) return;
+      void client.invalidateQueries({ queryKey: ["history"] });
+      setOpening(false);
+      setChecking(false);
+      beginEdit(message);
+      void navigate("/", {
+        state: {
+          historyReturn: `/history/${message.id}${params.size ? `?${params}` : ""}`,
+        },
+      });
+    } catch (error) {
+      if (attempt.current !== mine) return;
+      setChecking(false);
+      setOpenError(
+        error instanceof ImportFailure
+          ? error
+          : new ImportFailure(asAppError("import-message", error)),
+      );
+    }
+  }
   const navigationType = useNavigationType();
   const returning = useRef(
     navigationType === "POP" ||
@@ -234,12 +281,28 @@ export function HistoryList() {
           </h2>
           <p>Every send, filed with its results.</p>
         </div>
-        <button
-          disabled={!validation.success}
-          onClick={() => void query.refetch()}
-        >
-          Refresh
-        </button>
+        <div className={styles.headActions}>
+          <button
+            ref={openTrigger}
+            aria-haspopup="dialog"
+            onClick={() => setOpening(true)}
+          >
+            Edit a message by link
+          </button>
+          <button
+            disabled={!validation.success}
+            onClick={() => void query.refetch()}
+          >
+            Refresh
+          </button>
+        </div>
+        <OpenByLinkDialog
+          open={opening}
+          pending={checking}
+          error={openError}
+          onSubmit={(reference) => void openByLink(reference)}
+          onCancel={closeOpening}
+        />
       </header>
       <div className={styles.sheet}>
         <form
@@ -494,6 +557,11 @@ export function HistoryList() {
                             {tags}
                           </span>
                         ))}
+                        {entry.imported && (
+                          <span className={styles.names}>
+                            Opened from a link
+                          </span>
+                        )}
                         {entry.deliveryFailures.length > 0 && (
                           <span className={styles.updateNotice}>
                             Delivery: {failureSummary(entry.deliveryFailures)}{" "}
@@ -681,6 +749,9 @@ function Detail({ id, theme }: { id: string; theme: Theme }) {
           </h2>
           {query.data?.status === "scheduled" && query.data.scheduledAt && (
             <p>Due {date(query.data.scheduledAt)}</p>
+          )}
+          {query.data?.imported && (
+            <p>Opened from a Discord link, not sent from here.</p>
           )}
           {query.data?.lastEditedAt && (
             <p>Last edited {date(query.data.lastEditedAt)}</p>

@@ -1,6 +1,10 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
-import { attachmentSchema, type AttachmentDraft } from "@embed-dash/shared";
+import {
+  attachmentSchema,
+  isImportedFileId,
+  type AttachmentDraft,
+} from "@embed-dash/shared";
 import { connectionFailure, failureFrom } from "../errors";
 
 /** Only images are served back; they are what the preview can show. */
@@ -31,10 +35,13 @@ export async function uploadFile(
 
 /** Best effort: a file left behind only costs disk space. */
 export const discardUpload = (id: string, csrfToken: string) =>
-  fetch(`/api/uploads/${id}`, {
-    method: "DELETE",
-    headers: { "x-csrf-token": csrfToken },
-  }).catch(() => undefined);
+  // A file Discord holds was never uploaded here; the edit drops it when it isn't kept.
+  isImportedFileId(id)
+    ? Promise.resolve(undefined)
+    : fetch(`/api/uploads/${id}`, {
+        method: "DELETE",
+        headers: { "x-csrf-token": csrfToken },
+      }).catch(() => undefined);
 
 /**
  * Whether the server still has a file the draft refers to. The draft is kept
@@ -43,6 +50,8 @@ export const discardUpload = (id: string, csrfToken: string) =>
  */
 const presence = (id: string) => ({
   queryKey: ["upload", id],
+  // Files Discord holds have no copy here to be lost.
+  enabled: !isImportedFileId(id),
   retry: false,
   staleTime: Infinity,
   queryFn: async () => {

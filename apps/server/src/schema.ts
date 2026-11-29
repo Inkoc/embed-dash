@@ -27,6 +27,8 @@ export const sends = sqliteTable(
     editStatus: text("edit_status", { enum: ["sending", "done"] }),
     lastEditedAt: integer("last_edited_at"),
     scheduledAt: integer("scheduled_at"),
+    /** Opened from a Discord link rather than sent from here. */
+    imported: integer("imported", { mode: "boolean" }).notNull().default(false),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },

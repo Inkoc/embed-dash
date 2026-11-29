@@ -11,6 +11,11 @@
   gap: var(--space-4);
   margin-bottom: var(--space-5);
 }
+.headActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
 .head h2 {
   font-size: var(--text-display);
   font-weight: var(--weight-display);

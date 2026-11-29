@@ -28,7 +28,7 @@ test("the history migration folds existing Unicode text and indexes creation tim
       `DELETE FROM __drizzle_migrations WHERE created_at >= ${historyVersion}`,
     );
     db.exec(
-      "ALTER TABLE send_targets DROP COLUMN guild_search; ALTER TABLE send_targets DROP COLUMN channel_search; ALTER TABLE send_targets DROP COLUMN channel_kind; ALTER TABLE send_targets DROP COLUMN publish_status; ALTER TABLE send_targets DROP COLUMN publish_error",
+      "ALTER TABLE send_targets DROP COLUMN guild_search; ALTER TABLE send_targets DROP COLUMN channel_search; ALTER TABLE send_targets DROP COLUMN channel_kind; ALTER TABLE send_targets DROP COLUMN publish_status; ALTER TABLE send_targets DROP COLUMN publish_error; ALTER TABLE sends DROP COLUMN imported",
     );
     db.close();
     db = openDatabase(dir);
@@ -59,10 +59,19 @@ test("destination search migration backfills Unicode names", () => {
       "INSERT INTO send_targets (id, send_id, guild_id, guild_name, channel_id, channel_name, status, position) VALUES ('copy', 'old', 'guild', ?, 'channel', ?, 'sent', 0)",
     ).run("ÉTÉ Αθήνα", "ÜBER");
     db.exec(
-      "ALTER TABLE send_targets DROP COLUMN guild_search; ALTER TABLE send_targets DROP COLUMN channel_search",
+      "ALTER TABLE send_targets DROP COLUMN guild_search; ALTER TABLE send_targets DROP COLUMN channel_search; ALTER TABLE sends DROP COLUMN imported",
     );
+    const journal = JSON.parse(
+      readFileSync(
+        new URL("../drizzle/meta/_journal.json", import.meta.url),
+        "utf8",
+      ),
+    ) as { entries: { tag: string; when: number }[] };
+    const searchVersion = journal.entries.find((entry) =>
+      entry.tag.startsWith("0012_"),
+    )!.when;
     db.exec(
-      "DELETE FROM __drizzle_migrations WHERE created_at = (SELECT MAX(created_at) FROM __drizzle_migrations)",
+      `DELETE FROM __drizzle_migrations WHERE created_at >= ${searchVersion}`,
     );
     db.close();
     db = openDatabase(dir);
