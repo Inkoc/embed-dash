@@ -129,6 +129,12 @@ test("session check offers a retry after a network failure", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   expect(await screen.findByLabelText("Instance password")).toBeTruthy();
 });
+test("an untouched password field shows no error until sign-in is tried", async () => {
+  setup(vi.fn().mockRejectedValue(new Error("offline")), anonymous);
+  const field = await screen.findByLabelText("Instance password");
+  fireEvent.blur(field);
+  expect(screen.queryByRole("alert")).toBeNull();
+});
 test("connection errors and empty-password validation explain how to recover", async () => {
   setup(vi.fn().mockRejectedValue(new Error("offline")), anonymous);
   fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
