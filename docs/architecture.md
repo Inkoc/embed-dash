@@ -30,7 +30,7 @@ compose.yaml, Dockerfile, scripts/ci.sh
 
 ## Modules (server)
 
-- **config** — reads environment once at startup, resolves `*_FILE` secrets through one reader (UTF-8 with or without BOM, UTF-16 with a BOM or ASCII-range UTF-16 without one; surrounding whitespace dropped; control or invisible characters refused), fails fast with a clear message on invalid config that names the file but never its contents.
+- **config** — reads environment once at startup, resolves `*_FILE` secrets through one reader (UTF-8 with or without BOM, or UTF-16 with a BOM; anything else must be valid UTF-8 without NULs; surrounding whitespace dropped; control or invisible characters refused), fails fast with a clear message on invalid config that names the file but never its contents.
 - **bot check** — once the server is listening, looks up the bot identity once and logs one line: connected, token refused or Discord unreachable, each with a hint. It never blocks or stops startup.
 - **discord** — wraps `@discordjs/rest`: bot identity, guilds + channels (cached ~60 s, refreshable), effective permission computation, create/edit message (multipart), forum thread create, crosspost. Base URL is configurable so tests run against a fake Discord.
 - **auth** — mode `none` | `password` | `discord`; sessions table; CSRF (double-submit token header) on non-GET routes; login rate limit. Discord mode runs the OAuth authorization-code flow (`identify` only, `state` bound to the browser by a cookie, single-use, 10-minute expiry), checks the user ID against the allowlist, then revokes the Discord tokens at Discord and discards them; only the ID, display name and avatar address are kept in the session. The callback is a GET navigation, so `state` replaces the origin/CSRF checks there.
