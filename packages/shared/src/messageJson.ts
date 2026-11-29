@@ -66,7 +66,13 @@ function unsupported(raw: unknown, accepted: unknown, path = ""): string[] {
   const known = accepted as Record<string, unknown>;
   return Object.entries(raw).flatMap(([key, value]) => {
     const at = path ? `${path}.${key}` : key;
-    if (value === null || (Array.isArray(value) && value.length === 0))
+    // Exports from other tools spell out their defaults (`tts: false`); leaving
+    // out an option that is off changes nothing, so it isn't worth a notice.
+    if (
+      value === null ||
+      value === false ||
+      (Array.isArray(value) && value.length === 0)
+    )
       return [];
     return Object.hasOwn(known, key)
       ? unsupported(value, known[key], at)
@@ -202,7 +208,9 @@ export function importMessageJson(text: string): JsonImportResult {
       .object({ type: z.literal(1), components: z.array(z.unknown()) })
       .safeParse(rawRow);
     if (!row.success) {
-      notices.push(`Unsupported component: row ${r + 1}.`);
+      notices.push(
+        `Component ${r + 1} was left out: only rows of link buttons are supported.`,
+      );
       return [];
     }
     notices.push(...unsupported(rawRow, row.data, `components[${r}]`));
@@ -227,7 +235,11 @@ export function importMessageJson(text: string): JsonImportResult {
             `Row ${r + 1}, button ${b + 1}: ${schemaError(button.error.issues[0]!)}`,
           );
         else
-          notices.push(`Unsupported component: row ${r + 1}, button ${b + 1}.`);
+          notices.push(
+            z.object({ type: z.literal(2) }).safeParse(rawButton).success
+              ? `Row ${r + 1}, button ${b + 1} was left out: only link buttons are supported, not buttons that need the bot to respond.`
+              : `Row ${r + 1}, item ${b + 1} was left out: only link buttons are supported, not menus or other parts.`,
+          );
         return [];
       }
       notices.push(

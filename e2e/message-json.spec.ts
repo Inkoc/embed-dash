@@ -58,7 +58,7 @@ test("message JSON imports into the preview and dialogs fit both themes and widt
       ],
     }),
   );
-  await dialog.getByRole("button", { name: "Replace draft" }).click();
+  await dialog.getByRole("button", { name: "Import", exact: true }).click();
   const confirmation = page.getByRole("dialog", {
     name: "Replace the current draft?",
   });

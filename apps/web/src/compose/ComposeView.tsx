@@ -23,6 +23,7 @@ import {
   type Template,
 } from "@embed-dash/shared";
 import { useBot } from "../bot";
+import { date } from "../history/presentation";
 import { DiscordPreview } from "../preview/DiscordPreview";
 import type { Theme } from "../theme";
 import { SavedNote, SaveTemplate } from "../templates/SaveTemplate";
@@ -84,10 +85,14 @@ export function ComposeView({ theme }: { theme: Theme }) {
   const column = useRef<HTMLElement>(null);
   const editor = useRef<HTMLDivElement>(null);
   const width = usePreviewWidth({ frame, column, editor });
+  // An edited message keeps the time it was first sent, as History shows it.
+  const sentAt = editing?.createdAt;
   const time = useMemo(
     () =>
-      `Today at ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`,
-    [],
+      sentAt === undefined
+        ? `Today at ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+        : date(sentAt),
+    [sentAt],
   );
   const embedCount = draft.embeds.length;
 

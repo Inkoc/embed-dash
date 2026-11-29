@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
 import { act, cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "../App";
+import { TopBar } from "./TopBar";
 
 let frames: FrameRequestCallback[] = [];
 const observers: (() => void)[] = [];
@@ -117,4 +119,28 @@ test("a font load that finishes after the bar has gone writes nothing", async ()
   await nextFrame();
   expect(fits()).toBe(before);
   expect(style.getPropertyValue("--bar-height")).toBe("");
+});
+
+test("while a sent message is edited, the nav marks History, where it was opened", () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <TopBar
+          view="compose"
+          editing
+          theme="light"
+          onToggleTheme={() => {}}
+          onShowShortcuts={() => {}}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole("link", { name: "History" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  expect(screen.getByRole("link", { name: "Compose" })).not.toHaveAttribute(
+    "aria-current",
+  );
+  expect(screen.queryByRole("link", { name: "Send" })).toBeNull();
 });

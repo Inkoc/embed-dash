@@ -126,19 +126,46 @@
 [data-shed-failure] ~ * .notice {
   display: flex;
 }
-/* Out of the bar, the notice lines up with the view's content edges below it. */
+/*
+ * Out of the bar, the notice lines up with the content edges of the view
+ * below it. Each view sets its own width and gutters, so these mirror them:
+ * Compose (ComposeView.module.css), Send, History and Templates.
+ */
+main[data-view] {
+  --view-max: var(--content-max);
+  --view-gutter: var(--space-6);
+}
+main[data-view="send"] {
+  --view-max: var(--send-max);
+}
+main[data-view="history"] {
+  --view-gutter: var(--space-5);
+}
+main[data-view="templates"] {
+  --view-max: var(--templates-max);
+}
+@media (max-width: 1100px) {
+  main[data-view="send"] {
+    --view-gutter: var(--space-5);
+  }
+}
+@media (max-width: 68.75em) {
+  main[data-view="compose"] {
+    --view-gutter: var(--space-4);
+  }
+}
+@media (max-width: 700px) {
+  main[data-view="history"] {
+    --view-gutter: var(--space-3);
+  }
+}
 @media (width > 640px) {
   [data-shed-failure] ~ * .notice {
     max-width: none;
     margin-inline: max(
-      var(--space-6),
-      (100% - var(--content-max)) / 2 + var(--space-6)
+      var(--view-gutter),
+      (100% - var(--view-max)) / 2 + var(--view-gutter)
     );
-  }
-}
-@media (640px < width <= 68.75em) {
-  [data-shed-failure] ~ * .notice {
-    margin-inline: var(--space-4);
   }
 }
 @media (max-width: 640px) {

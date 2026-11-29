@@ -466,3 +466,65 @@ test("at 50 groups, and past 500 ticked channels, saving waits and says why", as
     "A group holds at most 500 channels; 501 are ticked.",
   );
 });
+
+test("groups scrolled out of the strip are counted, and the count brings them in", async () => {
+  serve(
+    Array.from({ length: 5 }, (_, i) => ({
+      ...cupGroup,
+      id: `00000000-0000-4000-8000-${String(i).padStart(12, "0")}`,
+      name: `Group ${i + 1}`,
+    })),
+  );
+  // jsdom has no layout: a 300 px strip of 150 px groups, 10 px apart.
+  let scrolled = 0;
+  vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(
+    function (this: Element) {
+      if (this.hasAttribute("data-group")) {
+        const index = [...this.parentElement!.children].indexOf(this);
+        return DOMRect.fromRect({ x: index * 160 - scrolled, width: 150 });
+      }
+      if (this.querySelector(":scope > [data-group]"))
+        return DOMRect.fromRect({ width: 300 });
+      return DOMRect.fromRect();
+    },
+  );
+  const strip = () => document.querySelector("[data-group]")!.parentElement!;
+  Object.assign(Element.prototype, {
+    scrollBy(this: Element, { left = 0 }: ScrollToOptions) {
+      scrolled += left;
+      this.dispatchEvent(new Event("scroll"));
+    },
+    scrollTo(this: Element, { left = 0 }: ScrollToOptions) {
+      scrolled = left;
+      this.dispatchEvent(new Event("scroll"));
+    },
+  });
+  try {
+    renderGroups();
+    await screen.findByText("Group 5");
+    const more = screen.getByRole("button", { name: "+4 more groups" });
+    expect(more).toHaveAttribute("aria-controls", strip().id);
+    fireEvent.click(more);
+    expect(scrolled).toBe(160);
+    expect(more).toHaveAccessibleName("+3 more groups");
+    for (let i = 0; i < 3; i++) fireEvent.click(more);
+    expect(more).toHaveAccessibleName("Back to first group");
+    fireEvent.click(more);
+    expect(scrolled).toBe(0);
+    expect(more).toHaveAccessibleName("+4 more groups");
+  } finally {
+    vi.restoreAllMocks();
+    // jsdom has neither, so removing them restores it.
+    for (const name of ["scrollBy", "scrollTo"] as const)
+      delete (Element.prototype as Partial<Element>)[name];
+  }
+});
+
+test("with every group in view there is no count", async () => {
+  serve([cupGroup]);
+  renderGroups();
+  expect(
+    await screen.findByRole("button", { name: /^Cup EU/ }),
+  ).toBeInTheDocument();
+  expect(screen.queryByRole("button", { name: /more group/ })).toBeNull();
+});

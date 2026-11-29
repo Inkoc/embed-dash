@@ -228,14 +228,11 @@ test("after a send, Compose a new message clears the draft and the selection", a
     .click();
   await expect(tray(page)).toContainText("Every copy arrived.");
 
+  // Every copy arrived, so starting over has nothing to lose and doesn't ask.
   await tray(page)
     .getByRole("button", { name: "Compose a new message" })
     .click();
-  const dialog = page.getByRole("dialog", { name: "Start a new message?" });
-  await expect(dialog).toContainText(
-    "The copies already posted stay in Discord.",
-  );
-  await dialog.getByRole("button", { name: "Clear and compose" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue("");

@@ -236,6 +236,43 @@ test("ignores null and empty-array unsupported values and limits nonempty notice
   );
 });
 
+test("options left off are not reported, and left-out components say why in plain words", () => {
+  const link = {
+    type: 2,
+    style: 5,
+    label: "Visit",
+    url: "https://example.com",
+  };
+  const result = importMessageJson(
+    JSON.stringify({
+      content: "Hello",
+      tts: false,
+      flags: 1,
+      components: [
+        {
+          type: 1,
+          components: [
+            link,
+            { type: 2, style: 1, label: "Vote", custom_id: "vote" },
+            { type: 3, custom_id: "menu", options: [] },
+          ],
+        },
+        { type: 17, components: [] },
+      ],
+    }),
+  );
+  expect(result).toMatchObject({
+    ok: true,
+    message: { components: [{ type: 1, components: [link] }] },
+    notices: [
+      "Unsupported field: flags.",
+      "Row 1, button 2 was left out: only link buttons are supported, not buttons that need the bot to respond.",
+      "Row 1, item 3 was left out: only link buttons are supported, not menus or other parts.",
+      "Component 2 was left out: only rows of link buttons are supported.",
+    ],
+  });
+});
+
 test.each(["#12", "#zz", "123456", "#1234567", ""])(
   "omits invalid export colour %s with a notice",
   (color) => {
