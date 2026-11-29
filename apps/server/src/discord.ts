@@ -220,7 +220,7 @@ export function createDiscord(
       )) as RESTPostAPIChannelMessageResult;
       return {
         id: message.id,
-        attachments: message.attachments.map((a) => ({
+        attachments: (message.attachments ?? []).map((a) => ({
           id: a.id,
           filename: a.filename,
         })),
@@ -276,7 +276,7 @@ export function createDiscord(
           })) as RESTPostAPIChannelMessageResult;
           return {
             id: result.id,
-            attachments: result.attachments.map((a) => ({
+            attachments: (result.attachments ?? []).map((a) => ({
               id: a.id,
               filename: a.filename,
             })),
