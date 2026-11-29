@@ -9,6 +9,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  isImportedFileId,
   megabytes,
   sanitizeFilename,
   uniqueFilename,
@@ -248,7 +249,7 @@ function FileRow({
   return (
     <li className={styles.row} data-state={missing ? "missing" : undefined}>
       <span className={styles.thumb} aria-hidden="true">
-        {isImage(file) && !missing ? (
+        {isImage(file) && !missing && !isImportedFileId(file.id) ? (
           <img src={contentUrl(file.id)} alt="" />
         ) : missing ? (
           <CircleAlert />
@@ -261,7 +262,9 @@ function FileRow({
         <span className={styles.meta}>
           {missing
             ? "No longer on the server. Remove it and upload the file again."
-            : megabytes(file.size)}
+            : isImportedFileId(file.id)
+              ? "Kept from Discord"
+              : megabytes(file.size)}
         </span>
       </span>
       <button

@@ -236,6 +236,20 @@ export interface FakeMessage {
   timestamp: string;
   editedTimestamp?: string;
   flags?: number;
+  /** Who posted it; the bot unless a test says otherwise. */
+  author?: { id: string; username: string; bot: boolean };
+  /** Message type, 0 (default) for an ordinary message. */
+  type?: number;
+  /** Further fields of Discord's message object, such as a poll or stickers. */
+  extra?: Record<string, unknown>;
+}
+
+interface FakeThread {
+  id: string;
+  parentId: string;
+  name: string;
+  tags: string[];
+  archived?: boolean;
 }
 
 /** One forced answer for the next posts to a channel. */
@@ -369,7 +383,8 @@ function messageObject(message: FakeMessage) {
     })),
   }));
   return {
-    type: 0,
+    ...message.extra,
+    type: message.type ?? 0,
     content: payload.content ?? "",
     mentions: [],
     mention_roles: [],
@@ -403,13 +418,13 @@ function messageObject(message: FakeMessage) {
     id: message.id,
     channel_id: message.channelId,
     author: {
-      id: botId,
-      username: "Walking Skeleton Bot",
+      id: message.author?.id ?? botId,
+      username: message.author?.username ?? "Walking Skeleton Bot",
       avatar: null,
       discriminator: "6114",
       public_flags: 0,
       flags: 0,
-      bot: true,
+      bot: message.author?.bot ?? true,
       banner: null,
       accent_color: null,
       global_name: null,
@@ -426,6 +441,55 @@ function messageObject(message: FakeMessage) {
   };
 }
 
+/** A channel without View Channel for everyone or for the bot answers 403 to reads. */
+function hidden(channel: FakeChannel, guildId: string) {
+  return !!channel.permission_overwrites?.some(
+    (o) =>
+      (o.id === guildId || o.id === botId) &&
+      BigInt(o.deny) & BigInt(view) &&
+      !(BigInt(o.allow) & BigInt(view)),
+  );
+}
+
+/** A thread channel as Discord answers for it, with its starter message nested when it has just been made. */
+function threadObject(thread: FakeThread, timestamp: string) {
+  return {
+    id: thread.id,
+    type: 11,
+    last_message_id: thread.id,
+    flags: 0,
+    guild_id: fakeGuilds.find((g) =>
+      g.channels.some((c) => c.id === thread.parentId),
+    )!.id,
+    name: thread.name,
+    parent_id: thread.parentId,
+    rate_limit_per_user: 0,
+    bitrate: 64000,
+    user_limit: 0,
+    rtc_region: null,
+    owner_id: botId,
+    thread_metadata: {
+      archived: thread.archived ?? false,
+      archive_timestamp: timestamp,
+      auto_archive_duration: 4320,
+      locked: false,
+      create_timestamp: timestamp,
+    },
+    message_count: 0,
+    member_count: 1,
+    total_message_sent: 0,
+    applied_tags: thread.tags,
+    member: {
+      id: thread.id,
+      user_id: botId,
+      join_timestamp: timestamp,
+      flags: 1,
+      mute_config: null,
+      muted: false,
+    },
+  };
+}
+
 /** The fake Discord, plus what tests need to steer and inspect it. */
 export function startFakeDiscord(port: number) {
   const messages: FakeMessage[] = [];
@@ -433,12 +497,8 @@ export function startFakeDiscord(port: number) {
   let lastAttachment = 91000000000000000n;
   const forced = new Map<string, Forced>();
   const published: string[] = [];
-  const threads: {
-    id: string;
-    parentId: string;
-    name: string;
-    tags: string[];
-  }[] = [];
+  const threads: FakeThread[] = [];
+  const unreadable = new Set<string>();
   const forcedPublishes = new Map<string, Forced>();
   const forcedEdits = new Map<string, Forced>();
   const removed = new Set<string>();
@@ -581,8 +641,26 @@ export function startFakeDiscord(port: number) {
         return reply({ message: "Unknown Message", code: 10008 }, 404);
       if (request.method === "GET") {
         messageReads.push(channel);
-        return reply({ message: "Missing Permissions", code: 50013 }, 403);
+        const owner = fakeGuilds.find((g) =>
+          g.channels.some((c) => c.id === channel),
+        );
+        if (
+          owner &&
+          hidden(
+            owner.channels.find((c) => c.id === channel)!,
+            owner.id,
+          )
+        )
+          return reply({ message: "Missing Access", code: 50001 }, 403);
+        if (unreadable.has(channel))
+          return reply({ message: "Missing Permissions", code: 50013 }, 403);
+        return reply(messageObject(existing!));
       }
+      if (
+        request.method === "PATCH" &&
+        threads.find((t) => t.id === channel)?.archived
+      )
+        return reply({ message: "Thread is archived", code: 50083 }, 400);
       const body = await readBody(request);
       if (postDelayMs) await new Promise((r) => setTimeout(r, postDelayMs));
       const type = request.headers["content-type"] ?? "";
@@ -724,43 +802,39 @@ export function startFakeDiscord(port: number) {
         threads.push(thread);
         // A thread channel with its starter message nested, as Discord answers a forum post.
         return reply({
-          id: thread.id,
-          type: 11,
-          last_message_id: thread.id,
-          flags: 0,
-          guild_id: fakeGuilds.find((g) =>
-            g.channels.some((c) => c.id === channel),
-          )!.id,
-          name: thread.name,
-          parent_id: channel,
-          rate_limit_per_user: 0,
-          bitrate: 64000,
-          user_limit: 0,
-          rtc_region: null,
-          owner_id: botId,
-          thread_metadata: {
-            archived: false,
-            archive_timestamp: message.timestamp,
-            auto_archive_duration: 4320,
-            locked: false,
-            create_timestamp: message.timestamp,
-          },
-          message_count: 0,
-          member_count: 1,
-          total_message_sent: 0,
-          applied_tags: thread.tags,
-          member: {
-            id: thread.id,
-            user_id: botId,
-            join_timestamp: message.timestamp,
-            flags: 1,
-            mute_config: null,
-            muted: false,
-          },
+          ...threadObject(thread, message.timestamp),
           message: { ...messageObject(message), position: 0 },
         });
       }
       return reply(messageObject(message));
+    }
+    if (section === "channels" && !sub && request.method === "GET") {
+      const thread = threads.find((t) => t.id === guildId);
+      if (thread)
+        return reply(
+          threadObject(
+            thread,
+            messages.find((m) => m.id === thread.id)?.timestamp ??
+              new Date().toISOString(),
+          ),
+        );
+      const owner = fakeGuilds.find((g) =>
+        g.channels.some((c) => c.id === guildId && !removed.has(c.id)),
+      );
+      if (!owner)
+        return reply({ message: "Unknown Channel", code: 10003 }, 404);
+      const listed = owner.channels.find((c) => c.id === guildId)!;
+      if (hidden(listed, owner.id))
+        return reply({ message: "Missing Access", code: 50001 }, 403);
+      return reply({
+        id: listed.id,
+        type: listed.type,
+        guild_id: owner.id,
+        name: listed.name,
+        parent_id: listed.parent_id ?? null,
+        position: listed.position,
+        flags: listed.flags ?? 0,
+      });
     }
     const found = fakeGuilds.find((g) => g.id === guildId);
     if (section !== "guilds" || !found)
@@ -806,5 +880,73 @@ export function startFakeDiscord(port: number) {
     slowListing: (ms: number) => void (listingDelayMs = ms),
     /** The channel vanishes from listings and posts to it get a 404. */
     remove: (channelId: string) => void removed.add(channelId),
+    /** Reading messages in the channel answers 403 Missing Permissions, as without Read Message History. */
+    denyRead: (channelId: string) => void unreadable.add(channelId),
+    /** A message that exists in Discord without having been sent through this app. */
+    seed: (seeded: {
+      /** Set for a forum post's starter message, whose id is its thread's. */
+      id?: string;
+      channelId: string;
+      content?: string;
+      embeds?: Record<string, unknown>[];
+      components?: object[];
+      attachments?: { id: string; filename: string; size?: number }[];
+      authorId?: string;
+      flags?: number;
+      type?: number;
+      extra?: Record<string, unknown>;
+    }): FakeMessage => {
+      const message: FakeMessage = {
+        id: seeded.id ?? String(++lastMessage),
+        channelId: seeded.channelId,
+        payload: {
+          content: seeded.content ?? "",
+          embeds: seeded.embeds ?? [],
+          components: seeded.components ?? [],
+        },
+        attachments: (seeded.attachments ?? []).map(({ id, filename }) => ({
+          id,
+          filename,
+        })),
+        files: (seeded.attachments ?? []).map((a, i) => ({
+          field: `files[${i}]`,
+          filename: a.filename,
+          size: a.size ?? 1024,
+        })),
+        multipart: false,
+        timestamp: new Date().toISOString(),
+        flags: seeded.flags,
+        type: seeded.type,
+        extra: seeded.extra,
+        ...(seeded.authorId
+          ? {
+              author: {
+                id: seeded.authorId,
+                username: "Someone Else",
+                bot: false,
+              },
+            }
+          : {}),
+      };
+      messages.push(message);
+      return message;
+    },
+    /** A thread under a channel; a post in a forum has its starter message seeded under the thread's own id. */
+    seedThread: (seeded: {
+      parentId: string;
+      name: string;
+      tags?: string[];
+      archived?: boolean;
+    }): FakeThread => {
+      const thread = {
+        id: String(++lastMessage),
+        parentId: seeded.parentId,
+        name: seeded.name,
+        tags: seeded.tags ?? [],
+        archived: seeded.archived,
+      };
+      threads.push(thread);
+      return thread;
+    },
   });
 }

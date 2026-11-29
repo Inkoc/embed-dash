@@ -1,0 +1,1 @@
+ALTER TABLE `sends` ADD `imported` integer DEFAULT false NOT NULL;

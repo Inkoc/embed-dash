@@ -186,3 +186,46 @@ test.each(["edit", "retry-edit"] as const)(
     ).toContain("Compose a new message");
   },
 );
+
+test("a message that can't be opened gives the server's reason as the cause", () => {
+  const error = describeFailure("import-message", 422, {
+    code: "NOT_BOT_MESSAGE",
+    error:
+      "The bot didn’t post that message. Only messages posted by this bot can be edited.",
+  });
+  expect(error.message).toBe(
+    "Couldn’t open the message: the bot didn’t post that message. Only messages posted by this bot can be edited.",
+  );
+  expect(error.reason).toBe(
+    "The bot didn’t post that message. Only messages posted by this bot can be edited.",
+  );
+  expect(error.code).toBe("NOT_BOT_MESSAGE");
+  expect(error.detail).toContain("HTTP 422 · NOT_BOT_MESSAGE");
+});
+
+test("a refused link says which part of it is wrong", () => {
+  const error = describeFailure("import-message", 400, {
+    code: "INVALID_LINK",
+    error:
+      "The server in that link isn’t the one this channel belongs to. Copy the link again from Discord.",
+  });
+  expect(error.reason).toBe(
+    "The server in that link isn’t the one this channel belongs to. Copy the link again from Discord.",
+  );
+});
+
+test("an import code with no server wording falls back to the fixed copy", () => {
+  expect(
+    describeFailure("import-message", 422, { code: "NO_READ_HISTORY" }).reason,
+  ).toMatch(/Read Message History/);
+});
+
+test("Discord problems while opening a message read like any other Discord problem", () => {
+  const error = describeFailure("import-message", 502, {
+    code: "DISCORD_UNAVAILABLE",
+    error: "x",
+  });
+  expect(error.message).toMatch(
+    /^Couldn’t open the message: Discord is having problems/,
+  );
+});

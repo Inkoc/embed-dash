@@ -555,9 +555,21 @@ export const channelPermissions = [
 ] as const;
 export type ChannelPermission = (typeof channelPermissions)[number]["key"];
 
-/** Adds the bot to a server with exactly the permissions it checks for. */
+/**
+ * Not needed to post, so channels aren't marked without it; only opening a
+ * message by its link reads one, and the invite asks for it up front.
+ */
+export const readHistoryPermission = {
+  label: "Read Message History",
+  bit: 1n << 16n,
+} as const;
+
+/** Adds the bot to a server with the permissions it checks for, plus the one for opening messages by link. */
 export function inviteUrl(clientId: string): string {
-  const permissions = channelPermissions.reduce((all, p) => all | p.bit, 0n);
+  const permissions = channelPermissions.reduce(
+    (all, p) => all | p.bit,
+    readHistoryPermission.bit,
+  );
   return `https://discord.com/oauth2/authorize?client_id=${encodeURIComponent(clientId)}&scope=bot&permissions=${permissions}`;
 }
 
@@ -921,6 +933,8 @@ export const historyEntrySchema = z.object({
     )
     .default([]),
   unconfirmed: z.boolean().default(false),
+  /** Opened from a Discord link, not sent from here. */
+  imported: z.boolean().default(false),
   updateFailureCount: z.number().int().nonnegative().default(0),
   status: sendResultSchema.shape.status,
 });
@@ -937,12 +951,20 @@ export const historyResponseSchema = z.object({
   ),
 });
 export const historyDetailSchema = sendResultSchema.extend({
+  imported: z.boolean().optional(),
   retainedUploads: z.array(z.string()).optional(),
   payload: messagePayloadSchema,
   createdAt: z.number(),
 });
 export type HistoryDetail = z.infer<typeof historyDetailSchema>;
 
+/** The answer to opening a message by link: the entry to edit, and how it came to be in History. */
+export const importResultSchema = historyDetailSchema.extend({
+  outcome: z.enum(["added", "known", "linked"]),
+});
+export type ImportResult = z.infer<typeof importResultSchema>;
+
+export * from "./messageImport.js";
 export {
   importMessageJson,
   exportMessageJson,

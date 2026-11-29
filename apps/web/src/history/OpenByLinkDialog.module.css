@@ -1,0 +1,18 @@
+.dialog {
+  width: min(var(--dialog-wide), calc(100vw - var(--space-6)));
+}
+.hint {
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+}
+.failure {
+  display: grid;
+  gap: var(--space-2);
+}
+/* What the editor would lose, one per line under the refusal. */
+.reasons {
+  margin: 0;
+  padding-left: var(--space-5);
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+}

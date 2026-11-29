@@ -474,9 +474,9 @@ test("names the permissions to check and builds an invite with them", () => {
     "Embed Links",
     "Attach Files",
   ]);
-  // View Channel, Send Messages, Embed Links and Attach Files.
+  // View Channel, Send Messages, Embed Links and Attach Files, plus Read Message History to open messages by link.
   expect(inviteUrl("42")).toBe(
-    "https://discord.com/oauth2/authorize?client_id=42&scope=bot&permissions=52224",
+    "https://discord.com/oauth2/authorize?client_id=42&scope=bot&permissions=117760",
   );
 });
 

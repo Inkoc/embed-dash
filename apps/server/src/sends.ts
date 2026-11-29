@@ -37,6 +37,7 @@ import { safeErrorDetails, deliveryFailure, discordFailure } from "./errors.js";
 import { discordMessage, searchText, messageTitle } from "./payload.js";
 import { sends, sendTargets, editRuns } from "./schema.js";
 import { createUploadStore } from "./uploads.js";
+import { registerImport } from "./importMessage.js";
 
 type Discord = {
   createForum: ReturnType<
@@ -53,6 +54,9 @@ type Discord = {
     retained: readonly { id: string; filename: string }[],
   ) => Promise<DiscordMessage>;
   listGuilds: () => Promise<GuildsResponse>;
+  getBot: () => Promise<{ id: string }>;
+  getChannel: (channelId: string) => Promise<unknown>;
+  getMessage: (channelId: string, messageId: string) => Promise<unknown>;
   createMessage: (
     channelId: string,
     body: ReturnType<typeof discordMessage>,
@@ -294,6 +298,7 @@ export async function registerSends(
     return {
       id,
       payload,
+      imported: send.imported,
       createdAt: send.createdAt,
       scheduledAt: send.scheduledAt,
       retainedUploads: payload.attachments
@@ -977,6 +982,7 @@ export async function registerSends(
       scheduled_at: number | null;
       last_edited_at: number | null;
       status: string;
+      imported: number;
       channel_count: number;
       unknown_count: number;
       update_failure_count: number;
@@ -1038,6 +1044,7 @@ export async function registerSends(
             .map(failureName),
           channelCount: row.channel_count,
           unconfirmed: row.unknown_count === row.channel_count,
+          imported: !!row.imported,
           updateFailureCount: row.update_failure_count,
           status: row.status,
         };
@@ -1530,5 +1537,14 @@ export async function registerSends(
     );
   registerRetry(false);
   registerRetry(true);
+  registerImport(app, {
+    sqlite,
+    discord,
+    readSend,
+    finish,
+    forgetDestinations: () => {
+      destinations = undefined;
+    },
+  });
   return { tick };
 }
