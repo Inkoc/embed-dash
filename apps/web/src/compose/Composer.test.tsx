@@ -306,6 +306,109 @@ test("the formatting toolbar and shortcuts write Discord markdown", () => {
   expect(description.value).toBe("hello ||world||");
 });
 
+test("titles and field names get a compact toolbar with only inline styles", () => {
+  renderApp();
+  const title = field("Title") as HTMLInputElement;
+  expect(title.tagName).toBe("INPUT");
+  const toolbar = screen.getByRole("toolbar", { name: "Format Title" });
+  expect(
+    within(toolbar)
+      .getAllByRole("button")
+      .map((tool) => tool.getAttribute("aria-label")),
+  ).toEqual([
+    "Bold",
+    "Italic",
+    "Underline",
+    "Strikethrough",
+    "Inline code",
+    "Spoiler",
+  ]);
+  expect(title.getAttribute("aria-keyshortcuts")).toBe(
+    "Control+B Control+I Control+U Meta+B Meta+I Meta+U",
+  );
+
+  fireEvent.change(title, { target: { value: "Patch notes" } });
+  title.setSelectionRange(0, 5);
+  fireEvent.click(within(toolbar).getByRole("button", { name: "Bold" }));
+  expect(title.value).toBe("**Patch** notes");
+  expect(within(preview()).getByText("Patch").tagName).toBe("STRONG");
+  title.setSelectionRange(10, 15);
+  fireEvent.keyDown(title, { key: "u", ctrlKey: true });
+  expect(title.value).toBe("**Patch** __notes__");
+  // Links aren't rendered in titles, so their shortcut does nothing here.
+  fireEvent.keyDown(title, { key: "k", ctrlKey: true });
+  expect(title.value).toBe("**Patch** __notes__");
+
+  fireEvent.click(button("Add field"));
+  const name = document.activeElement as HTMLInputElement;
+  fireEvent.change(name, { target: { value: "Region" } });
+  name.setSelectionRange(0, 6);
+  fireEvent.keyDown(name, { key: "i", metaKey: true });
+  expect(name.value).toBe("*Region*");
+  const nameTools = screen
+    .getAllByRole("toolbar", { name: "Format Name" })
+    .find((toolbar) => toolbar.getAttribute("aria-controls") === name.id)!;
+  fireEvent.click(within(nameTools).getByRole("button", { name: "Spoiler" }));
+  expect(name.value).toBe("*||Region||*");
+});
+
+test("a press below a focused title or field name keeps its toolbar open until it ends", async () => {
+  renderApp();
+  const title = field("Title");
+  const editor = title.parentElement!;
+  title.focus();
+  // Presses on the toolbar itself never hold it; they keep focus in the text.
+  fireEvent.pointerDown(
+    within(screen.getByRole("toolbar", { name: "Format Title" })).getByRole(
+      "button",
+      { name: "Bold" },
+    ),
+  );
+  expect(editor.dataset.held).toBeUndefined();
+  fireEvent.pointerUp(document.body);
+  const titleLink = button(/^Title link/);
+  fireEvent.pointerDown(titleLink);
+  expect(editor.dataset.held).toBe("");
+  titleLink.focus();
+  fireEvent.pointerUp(titleLink);
+  await waitFor(() => expect(editor.dataset.held).toBeUndefined());
+
+  fireEvent.click(button("Add field"));
+  const name = document.activeElement as HTMLInputElement;
+  const value = screen.getAllByLabelText("Value", { exact: true }).at(-1)!;
+  fireEvent.pointerDown(value);
+  expect(name.parentElement!.dataset.held).toBe("");
+  fireEvent.pointerCancel(value);
+  await waitFor(() => expect(name.parentElement!.dataset.held).toBeUndefined());
+});
+
+test("the compact toolbar is one tab stop walked with arrow keys, and never adds a line break", () => {
+  renderApp();
+  const title = field("Title") as HTMLInputElement;
+  const toolbar = screen.getByRole("toolbar", { name: "Format Title" });
+  const tools = within(toolbar).getAllByRole("button");
+  expect(tools.map((tool) => tool.tabIndex)).toEqual([0, -1, -1, -1, -1, -1]);
+  tools[0]!.focus();
+  fireEvent.keyDown(toolbar, { key: "ArrowRight" });
+  expect(document.activeElement).toBe(tools[1]);
+  expect(tools.map((tool) => tool.tabIndex)).toEqual([-1, 0, -1, -1, -1, -1]);
+  fireEvent.keyDown(toolbar, { key: "End" });
+  expect(document.activeElement).toBe(tools[5]);
+  fireEvent.keyDown(toolbar, { key: "ArrowRight" });
+  expect(document.activeElement).toBe(tools[0]);
+
+  // A line break typed or pasted is dropped by the input, and every command wraps inline.
+  fireEvent.change(title, { target: { value: "Patch\nnotes" } });
+  expect(title.value).not.toContain("\n");
+  for (const tool of tools) {
+    title.setSelectionRange(0, title.value.length);
+    fireEvent.click(tool);
+  }
+  title.setSelectionRange(0, 0);
+  for (const tool of tools) fireEvent.click(tool);
+  expect(title.value).not.toContain("\n");
+});
+
 test("mentions and timestamps are inserted from small forms", () => {
   renderApp();
   const content = field(/^Message text/) as HTMLTextAreaElement;

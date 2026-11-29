@@ -18,8 +18,12 @@ interface Props {
   max?: number;
   rows?: number;
   optional?: boolean;
-  /** Discord's markdown toolbar and shortcuts, for the surfaces that render it. */
-  format?: boolean;
+  /**
+   * Discord's markdown toolbar and shortcuts, for the surfaces that render it:
+   * `true` for the full grammar in a textarea, `"inline"` for a single-line
+   * input with only the inline styles (embed titles and field names).
+   */
+  format?: true | "inline";
   /** Links get a URL keyboard and no spell checking. */
   link?: boolean;
   /** An image link: one that doesn't load says so here, not only in the preview. */
@@ -129,6 +133,7 @@ export function TextControl({
           {...shared}
           label={label}
           rows={rows}
+          compact={formatted === "inline"}
           onChange={onChange}
         />
       ) : rows ? (
