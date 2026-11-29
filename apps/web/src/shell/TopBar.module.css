@@ -105,7 +105,9 @@
   justify-content: space-between;
   width: var(--track-width);
   height: var(--icon-lg);
-  padding: 0 var(--space-1);
+  /* centres each icon on the knob's resting place: its inset plus half the size difference */
+  padding: 0
+    calc(var(--switch-inset) + (var(--switch-knob) - var(--text-label)) / 2);
   border: var(--rule-width) solid var(--field-line);
   border-radius: var(--radius-pill);
   background: var(--ground);

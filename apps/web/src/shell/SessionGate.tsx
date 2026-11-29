@@ -248,10 +248,6 @@ export function SessionGate({ children }: { children: ReactNode }) {
               value={password}
               aria-invalid={!!error}
               aria-describedby={error ? "login-error" : undefined}
-              onBlur={() => {
-                if (!password)
-                  setError(new AppError("Enter the instance password."));
-              }}
               onChange={(event) => {
                 setPassword(event.target.value);
                 setError(null);
