@@ -59,7 +59,7 @@ export function Attachments() {
   const add = (chosen: File[]) => {
     const maxFileBytes = maxUploadMb * 1024 * 1024;
     // Count files still uploading, so a batch can't slip past the message total.
-    const counted: { size: number }[] = [
+    const counted: { id?: string; size: number }[] = [
       ...files,
       ...pending.filter((item) => !item.error),
     ];

@@ -4,6 +4,7 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
+import Database from "better-sqlite3";
 import type { FastifyInstance } from "fastify";
 import type { MessagePayload } from "@embed-dash/shared";
 import { fakeGuilds, startFakeDiscord } from "../../../e2e/fake-discord.js";
@@ -12,6 +13,7 @@ import type { Config } from "./config.js";
 
 type Fake = ReturnType<typeof startFakeDiscord>;
 interface Setup {
+  dir: string;
   app: FastifyInstance;
   fake: Fake;
   headers: Record<string, string>;
@@ -74,6 +76,7 @@ async function setup(): Promise<Setup> {
   const cookie = `${session.name}=${session.value}`;
   const next = await app.inject({ url: "/api/session", headers: { cookie } });
   return {
+    dir,
     app,
     fake,
     headers: {
@@ -83,6 +86,11 @@ async function setup(): Promise<Setup> {
     },
   };
 }
+
+/** An ID Discord could have issued `agoMs` ago, as a file's is when it is uploaded. */
+let flakes = 0n;
+const flake = (agoMs = 0) =>
+  String((BigInt(Date.now() - agoMs - 1420070400000) << 22n) + ++flakes);
 
 const link = (guild: string, channelId: string, messageId: string) =>
   `https://discord.com/channels/${guild}/${channelId}/${messageId}`;
@@ -261,6 +269,7 @@ test("two requests for one message at once file it once", async () => {
 
 test("saving an opened message edits it in Discord and keeps its files", async () => {
   const s = await setup();
+  const [notesId, coverId] = [flake(), flake()];
   const seeded = s.fake.seed({
     channelId: news,
     content: "Notes attached",
@@ -271,8 +280,8 @@ test("saving an opened message edits it in Discord and keeps its files", async (
       },
     ],
     attachments: [
-      { id: "91000000000000001", filename: "notes.txt" },
-      { id: "91000000000000002", filename: "cover.png" },
+      { id: notesId, filename: "notes.txt" },
+      { id: coverId, filename: "cover.png" },
     ],
   });
   const opened1 = await opened(s, link(guildId(3), news, seeded.id));
@@ -301,8 +310,8 @@ test("saving an opened message edits it in Discord and keeps its files", async (
     ],
   });
   expect(seeded.attachments).toEqual([
-    { id: "91000000000000001", filename: "notes.txt" },
-    { id: "91000000000000002", filename: "cover.png" },
+    { id: notesId, filename: "notes.txt" },
+    { id: coverId, filename: "cover.png" },
   ]);
   // Opening it again shows what Discord now holds, without a second entry.
   const again = await opened(s, link(guildId(3), news, seeded.id));
@@ -598,6 +607,7 @@ test("says when the bot may not read the channel’s history", async () => {
   expect(response.statusCode).toBe(422);
   expect(response.json()).toMatchObject({ code: "NO_READ_HISTORY" });
   expect(response.json().error).toMatch(/Read Message History/);
+  expect(response.json().error).not.toMatch(/View Channel/);
   expect((await history(s)).entries).toEqual([]);
 });
 
@@ -715,4 +725,234 @@ test("the bot token never appears in an answer", async () => {
   ];
   for (const answer of answers)
     expect(answer.body).not.toContain("e2e-test-token");
+});
+
+test("an embed with no colour is opened without one and stays colourless when saved", async () => {
+  const s = await setup();
+  const seeded = s.fake.seed({
+    channelId: news,
+    embeds: [{ title: "Plain" }, { title: "Teal", color: 0x0d9488 }],
+  });
+  const result = await opened(s, link(guildId(3), news, seeded.id));
+  expect(result.payload.embeds.map((e: { color: string }) => e.color)).toEqual([
+    "",
+    "#0d9488",
+  ]);
+  await edit(
+    s,
+    result.id,
+    payload({
+      embeds: [
+        { ...result.payload.embeds[0], title: "Plain, revised" },
+        result.payload.embeds[1],
+      ],
+    }),
+  );
+  const [plain, teal] = seeded.payload.embeds as Record<string, unknown>[];
+  expect(plain).toMatchObject({ title: "Plain, revised" });
+  expect(plain).not.toHaveProperty("color");
+  expect(teal).toMatchObject({ color: 0x0d9488 });
+});
+
+test("a link to a file from an earlier message stays a link and the message keeps only its own files", async () => {
+  const s = await setup();
+  const earlier = `https://cdn.discordapp.com/attachments/${news}/${flake(2 * 60 * 60 * 1000)}/old.png?ex=1`;
+  const seeded = s.fake.seed({
+    channelId: news,
+    content: "Quotes an old picture",
+    embeds: [{ title: "Old", image: { url: earlier } }],
+  });
+  const result = await opened(s, link(guildId(3), news, seeded.id));
+  expect(result.payload.embeds[0].image).toBe(earlier);
+  expect(result.payload.attachments).toEqual([]);
+  const after = await edit(
+    s,
+    result.id,
+    payload({ ...result.payload, content: "Still quotes it" }),
+  );
+  expect(after.edit.status).toBe("done");
+  expect(seeded.payload).toMatchObject({
+    embeds: [{ image: { url: earlier } }],
+  });
+});
+
+const lostAnswer = async (s: Setup, content: string) => {
+  s.fake.fail(news, { status: 0 });
+  const response = await s.app.inject({
+    method: "POST",
+    url: "/api/sends",
+    headers: s.headers,
+    payload: {
+      id: randomUUID(),
+      payload: payload({ content }),
+      channelIds: [news],
+    },
+  });
+  return settle(s, response.json().id);
+};
+
+test("a message posted before the send existed isn't linked to it", async () => {
+  const s = await setup();
+  const stuck = await lostAnswer(s, "Daily reminder");
+  const earlier = s.fake.seed({
+    channelId: news,
+    content: "Daily reminder",
+    timestamp: new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString(),
+  });
+  const result = await opened(s, link(guildId(3), news, earlier.id));
+  expect(result).toMatchObject({ outcome: "added", imported: true });
+  expect(result.id).not.toBe(stuck.id);
+  const waiting = (
+    await s.app.inject({
+      url: `/api/sends/${stuck.id}`,
+      headers: s.headers,
+    })
+  ).json();
+  expect(waiting.targets[0]).toMatchObject({
+    status: "unknown",
+    messageId: null,
+  });
+});
+
+test("with two copies that could be the message, none is linked", async () => {
+  const s = await setup();
+  const first = await lostAnswer(s, "Daily reminder");
+  const second = await lostAnswer(s, "Daily reminder");
+  const seeded = s.fake.seed({ channelId: news, content: "Daily reminder" });
+  const result = await opened(s, link(guildId(3), news, seeded.id));
+  expect(result.outcome).toBe("added");
+  for (const stuck of [first, second]) {
+    const now = (
+      await s.app.inject({
+        url: `/api/sends/${stuck.id}`,
+        headers: s.headers,
+      })
+    ).json();
+    expect(now.targets[0]).toMatchObject({
+      status: "unknown",
+      messageId: null,
+    });
+  }
+});
+
+test("a message from a send still being delivered isn't opened for editing", async () => {
+  const s = await setup();
+  s.fake.slow(150);
+  const id = randomUUID();
+  await s.app.inject({
+    method: "POST",
+    url: "/api/sends",
+    headers: s.headers,
+    payload: {
+      id,
+      payload: payload({ content: "Slow" }),
+      channelIds: [news, results],
+    },
+  });
+  let first: { messageId: string | null } | undefined;
+  for (let i = 0; i < 500 && !first?.messageId; i++) {
+    first = (
+      await s.app.inject({ url: `/api/sends/${id}`, headers: s.headers })
+    ).json().targets[0];
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  const blocked = await open(s, link(guildId(3), news, first!.messageId!));
+  expect(blocked.statusCode).toBe(409);
+  expect(blocked.json()).toEqual({
+    code: "EDIT_IN_PROGRESS",
+    error: "Wait for the current delivery or update to finish.",
+  });
+  await settle(s, id);
+  expect(
+    (await open(s, link(guildId(3), news, first!.messageId!))).statusCode,
+  ).toBe(200);
+});
+
+test("a message whose update is still running isn't opened for editing", async () => {
+  const s = await setup();
+  const id = randomUUID();
+  await s.app.inject({
+    method: "POST",
+    url: "/api/sends",
+    headers: s.headers,
+    payload: {
+      id,
+      payload: payload({ content: "Edited" }),
+      channelIds: [news],
+    },
+  });
+  const sent = await settle(s, id);
+  s.fake.slow(200);
+  await s.app.inject({
+    method: "PUT",
+    url: `/api/sends/${id}`,
+    headers: s.headers,
+    payload: {
+      id: randomUUID(),
+      payload: payload({ content: "Edited again" }),
+    },
+  });
+  const blocked = await open(
+    s,
+    link(guildId(3), news, sent.targets[0].messageId),
+  );
+  expect(blocked.statusCode).toBe(409);
+  expect(blocked.json()).toMatchObject({ code: "EDIT_IN_PROGRESS" });
+  await settle(s, id);
+});
+
+test("a message whose every copy is recorded as deleted isn't opened for editing", async () => {
+  const s = await setup();
+  const id = randomUUID();
+  await s.app.inject({
+    method: "POST",
+    url: "/api/sends",
+    headers: s.headers,
+    payload: { id, payload: payload({ content: "Gone" }), channelIds: [news] },
+  });
+  const sent = await settle(s, id);
+  const db = new Database(join(s.dir, "embed-dash.db"));
+  db.prepare(
+    "UPDATE send_targets SET edit_status = 'failed', edit_error = 'MESSAGE_DELETED' WHERE send_id = ?",
+  ).run(id);
+  db.close();
+  const blocked = await open(
+    s,
+    link(guildId(3), news, sent.targets[0].messageId),
+  );
+  expect(blocked.statusCode).toBe(409);
+  expect(blocked.json()).toEqual({
+    code: "COPIES_DELETED",
+    error: "Every confirmed copy was deleted in Discord.",
+  });
+});
+
+test("a forum made after the server listing was cached still opens as a forum post", async () => {
+  const s = await setup();
+  s.fake.remove(bugReports);
+  // Warms the listing without the forum.
+  const listed = await s.app.inject({ url: "/api/guilds", headers: s.headers });
+  expect(
+    listed
+      .json()
+      .guilds.flatMap((g: { channels: { id: string }[] }) => g.channels)
+      .some((c: { id: string }) => c.id === bugReports),
+  ).toBe(false);
+  s.fake.restore(bugReports);
+  const thread = s.fake.seedThread({
+    parentId: bugReports,
+    name: "Crash on load",
+    tags: [bugTag],
+  });
+  const starter = s.fake.seed({
+    id: thread.id,
+    channelId: thread.id,
+    content: "Steps",
+  });
+  const result = await opened(s, link(guildId(1), thread.id, starter.id));
+  expect(result.targets[0]).toMatchObject({
+    channelId: bugReports,
+    channelKind: "forum",
+    guildName: "Lanternfall Community",
+  });
 });

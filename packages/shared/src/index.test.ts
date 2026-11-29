@@ -805,3 +805,110 @@ test("forum validation identifies the destination and removed tags offer a usabl
     "Compose a new send with current tags",
   );
 });
+
+const kept = (n: number, filename: string, size: number) => ({
+  id: `discord-9100000000000000${n}`,
+  filename,
+  size,
+  contentType: "application/octet-stream",
+});
+const uploaded = (filename: string, size: number) => ({
+  id: "2f5c0d61-9a54-4bd5-95a4-8d0c6d3a8bb1",
+  filename,
+  size,
+  contentType: "application/octet-stream",
+});
+
+test("files Discord already holds don't count toward the upload total", () => {
+  const big = 20 * 1024 * 1024;
+  const message = {
+    content: "Files",
+    embeds: [],
+    attachments: [kept(1, "a.bin", big), kept(2, "b.bin", big)],
+  };
+  expect(validateMessage(message)).toEqual([]);
+  expect(
+    validateMessage({
+      ...message,
+      attachments: [...message.attachments, uploaded("c.bin", big)],
+    }),
+  ).toEqual([]);
+  expect(
+    validateMessage({
+      ...message,
+      attachments: [uploaded("c.bin", big), uploaded("d.bin", big)],
+    }).map((issue) => issue.message),
+  ).toEqual([expect.stringContaining("Discord's limit for one message")]);
+});
+
+test("a new upload isn't weighed against files Discord already holds", () => {
+  const limit = 10 * 1024 * 1024;
+  const heldByDiscord = [kept(1, "a.bin", 24 * 1024 * 1024)];
+  expect(
+    uploadProblem(
+      { name: "c.bin", size: 5 * 1024 * 1024 },
+      heldByDiscord,
+      limit,
+    ),
+  ).toBeNull();
+  const upload = [
+    { id: "2f5c0d61-9a54-4bd5-95a4-8d0c6d3a8bb1", size: 24 * 1024 * 1024 },
+  ];
+  expect(
+    uploadProblem({ name: "c.bin", size: 5 * 1024 * 1024 }, upload, limit),
+  ).toContain("limit");
+});
+
+test("two files Discord holds with one name raise nothing, since neither is uploaded again", () => {
+  expect(
+    validateMessage({
+      content: "Files",
+      embeds: [],
+      attachments: [kept(1, "same.txt", 1), kept(2, "same.txt", 1)],
+    }),
+  ).toEqual([]);
+});
+
+test("a new upload named like a kept file is told to be renamed; a kept one is told to be removed", () => {
+  const issues = validateMessage({
+    content: "Files",
+    embeds: [],
+    attachments: [kept(1, "same.txt", 1), uploaded("same.txt", 5)],
+  });
+  expect(issues).toEqual([
+    expect.objectContaining({
+      path: "attachments.1",
+      message: expect.stringContaining("upload it again"),
+    }),
+  ]);
+  const reversed = validateMessage({
+    content: "Files",
+    embeds: [],
+    attachments: [uploaded("same.txt", 5), kept(1, "same.txt", 1)],
+  });
+  expect(reversed).toEqual([
+    expect.objectContaining({
+      path: "attachments.1",
+      message: "Another file is also named same.txt. Remove one of them.",
+    }),
+  ]);
+});
+
+test("an embed with no side colour is valid, and a half-typed one still isn't", () => {
+  const embed = { ...emptyEmbed(), title: "Plain" };
+  expect(
+    validateMessage({
+      content: "",
+      embeds: [{ ...embed, color: "" }],
+      attachments: [],
+    }),
+  ).toEqual([]);
+  expect(
+    validateMessage({
+      content: "",
+      embeds: [{ ...embed, color: "#12" }],
+      attachments: [],
+    }).map((i) => i.path),
+  ).toEqual(["embeds.0.color"]);
+  expect(emptyEmbed().color).toBe("#0d9488");
+});

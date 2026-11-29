@@ -109,6 +109,10 @@ const base = {
 };
 const read = (extra: Record<string, unknown> = {}) =>
   importDiscordMessage(discordMessageSchema.parse({ ...base, ...extra }));
+/** An attachment ID issued `agoMs` before the fixtures' message was posted. */
+const postedAt = Date.parse(base.timestamp);
+const fileId = (agoMs = 1000, n = 1) =>
+  String((BigInt(postedAt - agoMs - 1420070400000) << 22n) + BigInt(n));
 const cdn = (id: string, name: string, at = channel) =>
   `https://cdn.discordapp.com/attachments/${at}/${id}/${name}?ex=6750a1b2&is=674f5032&hm=0f1e`;
 
@@ -238,17 +242,22 @@ test("files are kept under ids that can't be mistaken for uploads", () => {
 });
 
 test("a file an embed shows, which Discord leaves out of the attachments, is kept and linked by name", () => {
+  const [cover, thumb, icon] = [
+    fileId(1000, 3),
+    fileId(1000, 4),
+    fileId(1000, 5),
+  ];
   const result = read({
     embeds: [
       {
         type: "rich",
         title: "Cover",
         image: {
-          url: cdn("91000000000000003", "cover.png"),
+          url: cdn(cover, "cover.png"),
           content_type: "image/png",
         },
-        thumbnail: { url: cdn("91000000000000004", "thumb.png") },
-        author: { name: "Ada", icon_url: cdn("91000000000000005", "ada.png") },
+        thumbnail: { url: cdn(thumb, "thumb.png") },
+        author: { name: "Ada", icon_url: cdn(icon, "ada.png") },
         footer: { text: "x", icon_url: "https://example.com/f.png" },
       },
     ],
@@ -268,15 +277,11 @@ test("a file an embed shows, which Discord leaves out of the attachments, is kep
     "ada.png",
   ]);
   expect(result.message.attachments[0]).toMatchObject({
-    id: "discord-91000000000000003",
+    id: `discord-${cover}`,
     contentType: "image/png",
     size: 0,
   });
-  expect(result.message.kept.map((k) => k.id)).toEqual([
-    "91000000000000003",
-    "91000000000000004",
-    "91000000000000005",
-  ]);
+  expect(result.message.kept.map((k) => k.id)).toEqual([cover, thumb, icon]);
   expect(validateMessage(result.message)).toEqual([]);
 });
 
@@ -297,8 +302,8 @@ test("a listed file an embed also shows is kept once", () => {
 });
 
 test("an address in another channel, or a name attachment:// can't carry, stays an address", () => {
-  const elsewhere = cdn("91000000000000003", "cover.png", "110348291550000099");
-  const spaced = cdn("91000000000000004", "my%20cover.png");
+  const elsewhere = cdn(fileId(2000, 3), "cover.png", "110348291550000099");
+  const spaced = cdn(fileId(2000, 4), "my%20cover.png");
   const result = read({
     embeds: [
       { type: "rich", image: { url: elsewhere }, thumbnail: { url: spaced } },
@@ -314,6 +319,68 @@ test("an address in another channel, or a name attachment:// can't carry, stays 
   expect(result.message.attachments.map((a) => a.filename)).toEqual([
     "my cover.png",
   ]);
+});
+
+test("a file from an earlier message in the same channel stays an address and isn't kept", () => {
+  const earlier = cdn(fileId(2 * 60 * 60 * 1000, 7), "old.png");
+  const result = read({
+    embeds: [{ type: "rich", image: { url: earlier } }],
+  });
+  expect(result).toMatchObject({
+    ok: true,
+    message: { embeds: [{ image: earlier }], attachments: [], kept: [] },
+  });
+});
+
+test("a file uploaded shortly before the message, or added by a later edit, is its own", () => {
+  const justBefore = fileId(30 * 1000, 8);
+  const editedAt = "2026-11-27T18:30:00.000000+00:00";
+  const addedLater = String(
+    (BigInt(Date.parse(editedAt) - 5000 - 1420070400000) << 22n) + 9n,
+  );
+  const result = read({
+    edited_timestamp: editedAt,
+    embeds: [
+      {
+        type: "rich",
+        image: { url: cdn(justBefore, "a.png") },
+        thumbnail: { url: cdn(addedLater, "b.png") },
+      },
+    ],
+  });
+  expect(result).toMatchObject({
+    ok: true,
+    message: {
+      embeds: [
+        { image: "attachment://a.png", thumbnail: "attachment://b.png" },
+      ],
+    },
+  });
+  // Without the edit, the later file isn't this message's.
+  const unedited = read({
+    embeds: [{ type: "rich", thumbnail: { url: cdn(addedLater, "b.png") } }],
+  });
+  expect(unedited.ok && unedited.message.embeds[0]?.thumbnail).toBe(
+    cdn(addedLater, "b.png"),
+  );
+});
+
+test("an embed with no colour stays without one, and a colour stays as it is", () => {
+  const result = read({
+    embeds: [
+      { type: "rich", title: "Plain" },
+      { type: "rich", title: "Black", color: 0 },
+      { type: "rich", title: "Teal", color: 0x0d9488 },
+    ],
+  });
+  expect(result.ok && result.message.embeds.map((e) => e.color)).toEqual([
+    "",
+    "#000000",
+    "#0d9488",
+  ]);
+  expect(
+    result.ok && validateMessage(result.message).map((i) => i.path),
+  ).toEqual([]);
 });
 
 test("link buttons come across, with their emoji and without Discord's ids", () => {

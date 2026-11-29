@@ -273,7 +273,7 @@ test("options left off are not reported, and left-out components say why in plai
   });
 });
 
-test.each(["#12", "#zz", "123456", "#1234567", ""])(
+test.each(["#12", "#zz", "123456", "#1234567"])(
   "omits invalid export colour %s with a notice",
   (color) => {
     const result = exportMessageJson(
@@ -291,6 +291,19 @@ test.each(["#12", "#zz", "123456", "#1234567", ""])(
     expect(importMessageJson(result.json).ok).toBe(true);
   },
 );
+
+test("an embed with no side colour exports without one and without a notice", () => {
+  const result = exportMessageJson(
+    {
+      content: "",
+      attachments: [],
+      embeds: [{ ...emptyEmbed(), title: "Hello", color: "" }],
+    },
+    new Date("2026-11-27T18:00:00Z"),
+  );
+  expect(JSON.parse(result.json).embeds[0]).not.toHaveProperty("color");
+  expect(result.notices).toEqual([]);
+});
 
 test.each([
   [{ content: 1 }, "Message text must be text."],

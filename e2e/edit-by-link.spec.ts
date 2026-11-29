@@ -76,6 +76,8 @@ test("edit a message the app didn't send by pasting its link", async ({
     page.getByRole("heading", { name: "Edit sent message" }),
   ).toBeFocused();
   await expect(page.getByLabel("Title", { exact: true })).toHaveValue(title);
+  // The embed was posted without a side colour and stays that way.
+  await expect(page.getByLabel("Side colour", { exact: true })).toHaveValue("");
   await expect(
     page.getByRole("list", { name: "Original channels" }),
   ).toContainText("#release-notes");
@@ -88,15 +90,15 @@ test("edit a message the app didn't send by pasting its link", async ({
     .get("/__test/messages")
     .then((r) => r.json())) as {
     channelId: string;
-    payload: { embeds?: { title?: string }[] };
+    payload: { embeds?: { title?: string; color?: number }[] };
   }[];
-  expect(
-    messages.find(
-      (m) =>
-        m.channelId === releaseNotes &&
-        m.payload.embeds?.[0]?.title === `${title} (revised)`,
-    ),
-  ).toBeTruthy();
+  const saved = messages.find(
+    (m) =>
+      m.channelId === releaseNotes &&
+      m.payload.embeds?.[0]?.title === `${title} (revised)`,
+  );
+  expect(saved).toBeTruthy();
+  expect(saved!.payload.embeds![0]).not.toHaveProperty("color");
 
   // And History now holds it, to find and edit again.
   await page.getByRole("button", { name: "Close editor", exact: true }).click();

@@ -230,7 +230,7 @@ export function importMessageJson(text: string): JsonImportResult {
     content: data.content ?? "",
     ...(components.length ? { components } : {}),
     attachments: [],
-    embeds: (data.embeds ?? []).map(embedDraft),
+    embeds: (data.embeds ?? []).map((embed) => embedDraft(embed)),
   });
   const issues = validateMessage(message);
   if (issues.length)
@@ -285,7 +285,7 @@ export function exportMessageJson(
         `Embed ${i + 1} time of sending was resolved to the export time.`,
       );
     const validColor = /^#[0-9a-f]{6}$/i.test(embed.color);
-    if (!validColor)
+    if (!validColor && embed.color !== "")
       notices.push(
         `Embed ${i + 1} side colour was omitted because it is not a six-digit hex colour.`,
       );

@@ -652,8 +652,9 @@ export function startFakeDiscord(port: number) {
           )
         )
           return reply({ message: "Missing Access", code: 50001 }, 403);
+        // Discord answers a read without Read Message History as Missing Access.
         if (unreadable.has(channel))
-          return reply({ message: "Missing Permissions", code: 50013 }, 403);
+          return reply({ message: "Missing Access", code: 50001 }, 403);
         return reply(messageObject(existing!));
       }
       if (
@@ -880,7 +881,9 @@ export function startFakeDiscord(port: number) {
     slowListing: (ms: number) => void (listingDelayMs = ms),
     /** The channel vanishes from listings and posts to it get a 404. */
     remove: (channelId: string) => void removed.add(channelId),
-    /** Reading messages in the channel answers 403 Missing Permissions, as without Read Message History. */
+    /** Puts a removed channel back, as one created after a listing was cached. */
+    restore: (channelId: string) => void removed.delete(channelId),
+    /** Reading messages in the channel answers 403 Missing Access, as without Read Message History. */
     denyRead: (channelId: string) => void unreadable.add(channelId),
     /** A message that exists in Discord without having been sent through this app. */
     seed: (seeded: {
@@ -894,6 +897,8 @@ export function startFakeDiscord(port: number) {
       authorId?: string;
       flags?: number;
       type?: number;
+      /** ISO time it was posted; now unless a test needs it earlier. */
+      timestamp?: string;
       extra?: Record<string, unknown>;
     }): FakeMessage => {
       const message: FakeMessage = {
@@ -914,7 +919,7 @@ export function startFakeDiscord(port: number) {
           size: a.size ?? 1024,
         })),
         multipart: false,
-        timestamp: new Date().toISOString(),
+        timestamp: seeded.timestamp ?? new Date().toISOString(),
         flags: seeded.flags,
         type: seeded.type,
         extra: seeded.extra,

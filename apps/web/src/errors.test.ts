@@ -229,3 +229,20 @@ test("Discord problems while opening a message read like any other Discord probl
     /^Couldn’t open the message: Discord is having problems/,
   );
 });
+
+test.each([
+  ["EDIT_IN_PROGRESS", "Wait for the current delivery or update to finish."],
+  ["COPIES_DELETED", "Every confirmed copy was deleted in Discord."],
+])(
+  "a message %s that History wouldn't let be edited gives the same words",
+  (code, words) => {
+    const error = describeFailure("import-message", 409, {
+      code,
+      error: words,
+    });
+    expect(error.reason).toBe(words);
+    expect(error.message).toBe(
+      `Couldn’t open the message: ${words[0]!.toLowerCase()}${words.slice(1)}`,
+    );
+  },
+);

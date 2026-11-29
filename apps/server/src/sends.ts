@@ -53,7 +53,7 @@ type Discord = {
     files: readonly MessageFile[],
     retained: readonly { id: string; filename: string }[],
   ) => Promise<DiscordMessage>;
-  listGuilds: () => Promise<GuildsResponse>;
+  listGuilds: (options?: { refresh?: boolean }) => Promise<GuildsResponse>;
   getBot: () => Promise<{ id: string }>;
   getChannel: (channelId: string) => Promise<unknown>;
   getMessage: (channelId: string, messageId: string) => Promise<unknown>;
@@ -1541,6 +1541,11 @@ export async function registerSends(
     sqlite,
     discord,
     readSend,
+    editBlock: (sendId) => {
+      const current = db.select().from(sends).where(eq(sends.id, sendId)).get();
+      if (!current || locked(current)) return "EDIT_IN_PROGRESS";
+      return editCopies(copiesFor(sendId)).length ? null : "COPIES_DELETED";
+    },
     finish,
     forgetDestinations: () => {
       destinations = undefined;

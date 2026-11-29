@@ -28,14 +28,19 @@ interface Deps {
     getBot: () => Promise<{ id: string }>;
     getChannel: (channelId: string) => Promise<unknown>;
     getMessage: (channelId: string, messageId: string) => Promise<unknown>;
-    listGuilds: () => Promise<GuildsResponse>;
+    listGuilds: (options?: { refresh?: boolean }) => Promise<GuildsResponse>;
   };
   readSend: (send: typeof sends.$inferSelect) => object;
+  /** Why History's Edit button would be disabled for this send, or null when it can be edited. */
+  editBlock: (sendId: string) => "EDIT_IN_PROGRESS" | "COPIES_DELETED" | null;
   /** Settles a send's status from its copies. */
   finish: (sendId: string) => void;
   /** The destinations History offers are cached; a new entry makes them stale. */
   forgetDestinations: () => void;
 }
+
+/** How far a send's recorded time and Discord's can disagree. */
+const clockSkewMs = 60_000;
 
 const messageChannelTypes: readonly number[] = [
   ...channelTypes.text,
@@ -50,6 +55,8 @@ const statuses: Record<ImportErrorCode, number> = {
   NO_READ_HISTORY: 422,
   NOT_BOT_MESSAGE: 422,
   THREAD_ARCHIVED: 409,
+  EDIT_IN_PROGRESS: 409,
+  COPIES_DELETED: 409,
   UNSUPPORTED_MESSAGE: 422,
 };
 
@@ -90,7 +97,7 @@ function sameWords(stored: MessagePayload, found: ImportedMessage) {
  */
 export function registerImport(
   app: FastifyInstance,
-  { sqlite, discord, readSend, finish, forgetDestinations }: Deps,
+  { sqlite, discord, readSend, editBlock, finish, forgetDestinations }: Deps,
 ) {
   const db = drizzle(sqlite);
   let botId: string | undefined;
@@ -115,12 +122,11 @@ export function registerImport(
         reply,
         asking === "message" ? "MESSAGE_NOT_FOUND" : "CHANNEL_NOT_FOUND",
       );
+    // The channel was readable a moment ago, so a refusal to read its messages is the history permission.
     if (status === 403)
       return refuse(
         reply,
-        asking === "message" && discordCode !== 50001
-          ? "NO_READ_HISTORY"
-          : "NO_ACCESS",
+        asking === "message" ? "NO_READ_HISTORY" : "NO_ACCESS",
       );
     return lookupFailed(reply, error);
   };
@@ -204,11 +210,27 @@ export function registerImport(
         reasons: imported.reasons,
       });
 
-    const guild = listing.guilds.find((g) => g.id === guildId);
-    // A post in a forum is its thread's first message, and its copy is the forum channel's.
-    const parent = inThread
-      ? guild?.channels.find((c) => c.id === channel.parent_id)
-      : undefined;
+    const locate = (from: GuildsResponse) => {
+      const found = from.guilds.find((g) => g.id === guildId);
+      return {
+        guild: found,
+        // A post in a forum is its thread's first message, and its copy is the forum channel's.
+        parent: inThread
+          ? found?.channels.find((c) => c.id === channel.parent_id)
+          : undefined,
+      };
+    };
+    let { guild, parent } = locate(listing);
+    // The listing is cached; a server joined or a forum made since isn't in it yet.
+    if (!guild || (inThread && !parent)) {
+      try {
+        ({ guild, parent } = locate(
+          await discord.listGuilds({ refresh: true }),
+        ));
+      } catch (error) {
+        return lookupFailed(reply, error);
+      }
+    }
     const starter = inThread && message.data.id === channel.id;
     if (starter && parent?.kind !== "forum")
       return refuse(reply, "UNSUPPORTED_MESSAGE", {
@@ -264,6 +286,8 @@ export function registerImport(
           .from(sends)
           .where(eq(sends.id, copy.sendId))
           .get()!;
+        const blocked = editBlock(send.id);
+        if (blocked) return { outcome: "blocked" as const, code: blocked };
         // What History holds for a message opened before is what Discord had then: bring it up to date.
         if (
           send.imported &&
@@ -292,8 +316,12 @@ export function registerImport(
         return { id: send.id, outcome: "known" as const };
       }
       // A copy whose answer was lost, in this channel and saying the same thing, is this message.
-      const waiting = db
-        .select({ target: sendTargets, payloadJson: sends.payloadJson })
+      const candidates = db
+        .select({
+          target: sendTargets,
+          payloadJson: sends.payloadJson,
+          sentAt: sends.createdAt,
+        })
         .from(sendTargets)
         .innerJoin(sends, eq(sends.id, sendTargets.sendId))
         .where(
@@ -304,12 +332,17 @@ export function registerImport(
           ),
         )
         .all()
-        .find(({ payloadJson }) =>
-          sameWords(
-            messagePayloadSchema.parse(JSON.parse(payloadJson)),
-            imported.message,
-          ),
+        // A message older than the send can't be its copy; the same words posted again are another post.
+        .filter(
+          ({ sentAt, payloadJson }) =>
+            (Number.isNaN(postedAt) || postedAt >= sentAt - clockSkewMs) &&
+            sameWords(
+              messagePayloadSchema.parse(JSON.parse(payloadJson)),
+              imported.message,
+            ),
         );
+      // With two or more to choose from, any pick could be wrong and mark the wrong copy as sent.
+      const waiting = candidates.length === 1 ? candidates[0] : undefined;
       if (waiting) {
         const stored = messagePayloadSchema.parse(
           JSON.parse(waiting.payloadJson),
@@ -365,6 +398,7 @@ export function registerImport(
         .run();
       return { id, outcome: "added" as const };
     })();
+    if (filed.outcome === "blocked") return refuse(reply, filed.code);
     forgetDestinations();
     return {
       ...readSend(db.select().from(sends).where(eq(sends.id, filed.id)).get()!),

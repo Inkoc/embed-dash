@@ -31,12 +31,16 @@ export const externalEmbed = z.object({
   thumbnail: media.nullish(),
 });
 /** An embed as Discord's message object spells it, in the composer's terms. */
-export function embedDraft(embed: z.infer<typeof externalEmbed>): EmbedDraft {
+export function embedDraft(
+  embed: z.infer<typeof externalEmbed>,
+  /** What an embed without a colour becomes; the composer's default unless the caller keeps it colourless. */
+  noColor = emptyEmbed().color,
+): EmbedDraft {
   return {
     ...emptyEmbed(),
     color:
       embed.color == null
-        ? emptyEmbed().color
+        ? noColor
         : `#${embed.color.toString(16).padStart(6, "0")}`,
     title: embed.title ?? "",
     description: embed.description ?? "",

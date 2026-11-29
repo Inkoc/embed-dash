@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { attachmentReference } from "./links.js";
 import { embedDraft, externalEmbed } from "./externalEmbed.js";
+import { importedFileId, snowflakeTime } from "./keptFiles.js";
 import {
   messageDraftSchema,
   type AttachmentDraft,
@@ -103,16 +104,12 @@ export const importErrors = {
     "The bot didn’t post that message. Only messages posted by this bot can be edited.",
   THREAD_ARCHIVED:
     "This thread is archived. Unarchive it in Discord, then try again.",
+  EDIT_IN_PROGRESS: "Wait for the current delivery or update to finish.",
+  COPIES_DELETED: "Every confirmed copy was deleted in Discord.",
   UNSUPPORTED_MESSAGE:
     "The editor can’t keep everything in this message, so editing it here would remove or break parts of it.",
 } as const;
 export type ImportErrorCode = keyof typeof importErrors;
-
-/** Stands in for an upload ID when a file is one Discord already holds. */
-const importedPrefix = "discord-";
-export const importedFileId = (discordId: string) =>
-  `${importedPrefix}${discordId}`;
-export const isImportedFileId = (id: string) => id.startsWith(importedPrefix);
 
 const media = z.object({
   url: z.string(),
@@ -147,6 +144,7 @@ export const discordMessageSchema = z.object({
   content: z.string().default(""),
   author: z.object({ id: z.string() }),
   timestamp: z.string(),
+  edited_timestamp: z.string().nullish(),
   attachments: z
     .array(
       z.object({
@@ -203,6 +201,10 @@ const messageFlags = {
 /** Regular messages and replies; every other type is a system message or a special kind. */
 const editableTypes = new Set([0, 19]);
 
+/** How long before its message a file can have been uploaded, and how far clocks can disagree. */
+const uploadLead = 10 * 60 * 1000;
+const clockSkew = 60 * 1000;
+
 const cdnFile =
   /^https:\/\/(?:cdn\.discordapp\.com|media\.discordapp\.net)\/attachments\/(\d+)\/(\d+)\/([^/?#]+)(?:[?#].*)?$/;
 
@@ -241,9 +243,19 @@ export function importDiscordMessage(
   // Discord keeps a file an embed shows out of `attachments` and links it by
   // its address instead. Editing without it would delete the file, so it is
   // kept, and the embed points at it by name again.
+  // Only a file this message owns is adopted: one of its listed files, or one
+  // uploaded around the time it was posted or last edited. An address into an
+  // earlier message's file stays an ordinary link.
+  const posted = Date.parse(message.timestamp);
+  const lastChange = Date.parse(message.edited_timestamp ?? "") || posted;
+  const owns = (id: string) =>
+    files.has(id) ||
+    (snowflakeTime(id) >= posted - uploadLead &&
+      snowflakeTime(id) <= lastChange + clockSkew);
   const own = (url: string | undefined, type?: string | null) => {
     const found = url ? cdnFile.exec(url) : null;
-    if (!found || found[1] !== message.channel_id) return url ?? "";
+    if (!found || found[1] !== message.channel_id || !owns(found[2]!))
+      return url ?? "";
     let filename: string;
     try {
       filename = decodeURIComponent(found[3]!);
@@ -267,7 +279,7 @@ export function importDiscordMessage(
   const embeds = message.embeds
     .filter((embed) => (embed.type ?? "rich") === "rich")
     .map((embed) => {
-      const draft = embedDraft(embed);
+      const draft = embedDraft(embed, "");
       return {
         ...draft,
         image: own(embed.image?.url, embed.image?.content_type),
