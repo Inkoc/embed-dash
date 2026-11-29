@@ -8,7 +8,12 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { createMemoryRouter, RouterProvider, Link } from "react-router";
+import {
+  createMemoryRouter,
+  RouterProvider,
+  Link,
+  useLocation,
+} from "react-router";
 import { afterEach, expect, test, vi } from "vitest";
 import { connectionFailure, describeFailure } from "../errors";
 import type { HistoryDetail } from "@embed-dash/shared";
@@ -138,6 +143,7 @@ test("saving resets the guard even when the payload includes delivery options", 
 });
 
 function FullEditor({ initial = send }: { initial?: HistoryDetail }) {
+  const location = useLocation();
   const { editing, beginEdit, draft, setDraft } = useDraft();
   return (
     <>
@@ -145,9 +151,14 @@ function FullEditor({ initial = send }: { initial?: HistoryDetail }) {
         Compose
       </h2>
       <button onClick={() => beginEdit(initial)}>Open editor</button>
+      <output aria-label="Current location">
+        {location.pathname}
+        {location.search}
+      </output>
       <output aria-label="Current draft">{draft.content}</output>
       {editing && (
         <EditProvider key={editing.id}>
+          <EditGuard />
           <EditPanel />
           <label>
             Message
@@ -164,7 +175,7 @@ function FullEditor({ initial = send }: { initial?: HistoryDetail }) {
     </>
   );
 }
-function showEditor(initial = send) {
+function showEditor(initial = send, historyReturn?: string) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -175,10 +186,13 @@ function showEditor(initial = send) {
   HTMLDialogElement.prototype.close = function () {
     this.removeAttribute("open");
   };
-  const router = createMemoryRouter([
-    { path: "/", element: <FullEditor initial={initial} /> },
-    { path: "/history/:id", element: <FullEditor initial={initial} /> },
-  ]);
+  const router = createMemoryRouter(
+    [
+      { path: "/", element: <FullEditor initial={initial} /> },
+      { path: "/history/:id", element: <FullEditor initial={initial} /> },
+    ],
+    { initialEntries: [{ pathname: "/", state: { historyReturn } }] },
+  );
   render(
     <QueryClientProvider client={client}>
       <DraftProvider>
@@ -216,7 +230,11 @@ test("editor identifies the message, focuses its heading, hides earlier run resu
   ).toHaveFocus();
   expect(screen.getByText("Original", { selector: "p" })).toBeVisible();
   expect(screen.getByText(/1 copy to update/)).toBeVisible();
-  expect(screen.getByText(/Your earlier draft comes back/)).toBeVisible();
+  expect(
+    screen.getByText(
+      "Your earlier draft comes back when you close the editor.",
+    ),
+  ).toBeVisible();
   expect(screen.queryByText("Updated", { exact: true })).toBeNull();
   fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
     target: { value: "Unsaved changes" },
@@ -641,3 +659,27 @@ test("scheduled editing saves content, time and catalogue destinations", async (
     scheduledAt: new Date(input).toISOString(),
   });
 });
+
+test.each([undefined, "/history/send?q=Original&page=2"])(
+  "discarding on close returns to the History entry (%s)",
+  async (historyReturn) => {
+    vi.stubGlobal("fetch", vi.fn());
+    showEditor(send, historyReturn);
+    fireEvent.change(screen.getByRole("textbox", { name: "Message" }), {
+      target: { value: "Unsaved correction" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Close editor" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Discard edits" }),
+    );
+    await waitFor(() =>
+      expect(screen.getByLabelText("Current location")).toHaveTextContent(
+        historyReturn ?? "/history/send",
+      ),
+    );
+    expect(
+      screen.queryByRole("heading", { name: "Edit sent message" }),
+    ).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  },
+);

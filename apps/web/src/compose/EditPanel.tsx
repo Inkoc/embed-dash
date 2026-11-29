@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { ForumReceipt } from "../send/SendPanel";
 import { date } from "../history/presentation";
 import { ScheduledFields } from "../send/ScheduledFields";
@@ -512,7 +513,8 @@ export function EditPanel() {
     const destination =
       (location.state as { historyReturn?: string } | null)?.historyReturn ??
       `/history/${editing.id}`;
-    endEdit();
+    // Remove the unsaved-edit guard before it can intercept the return navigation.
+    flushSync(() => endEdit());
     void navigate(destination);
   };
   return (

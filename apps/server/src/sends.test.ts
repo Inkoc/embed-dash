@@ -1898,7 +1898,7 @@ test("destination options include new servers and channels after the cache is po
 test("history identifies a send with only unconfirmed copies", async () => {
   const s = await setup();
   s.fake.fail(news, { status: 500 });
-  await sent(s, [news]);
+  const unknown = await sent(s, [news]);
   const list = await s.app.inject({ url: "/api/sends", headers: s.headers });
   expect(list.json().entries[0]).toMatchObject({ unconfirmed: true });
   const filtered = await s.app.inject({
@@ -1906,6 +1906,16 @@ test("history identifies a send with only unconfirmed copies", async () => {
     headers: s.headers,
   });
   expect(filtered.json().entries).toEqual([]);
+  s.fake.fail(results, { status: 403, code: 50013 });
+  await sent(s, [results]);
+  const unconfirmed = await s.app.inject({
+    url: "/api/sends?status=unconfirmed",
+    headers: s.headers,
+  });
+  expect(unconfirmed.statusCode).toBe(200);
+  expect(
+    unconfirmed.json().entries.map((entry: { id: string }) => entry.id),
+  ).toEqual([unknown.id]);
 });
 
 test("link components survive sending, retry, editing and removal", async () => {

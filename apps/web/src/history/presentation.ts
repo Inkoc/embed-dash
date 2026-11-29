@@ -64,3 +64,11 @@ export function destinationSummary(
     (destinations.length > 3 ? ` · +${destinations.length - 3} more` : "")
   );
 }
+
+/** Keep the row readable even when a large delivery has many failures. */
+export function failureSummary(names: readonly string[]) {
+  return (
+    names.slice(0, 3).join(", ") +
+    (names.length > 3 ? ` · +${names.length - 3} more` : "")
+  );
+}

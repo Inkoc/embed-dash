@@ -863,7 +863,15 @@ export const historyQuerySchema = z
     from: z.iso.datetime({ offset: true }).optional(),
     to: z.iso.datetime({ offset: true }).optional(),
     status: z
-      .enum(["scheduled", "cancelled", "sending", "done", "partial", "failed"])
+      .enum([
+        "scheduled",
+        "cancelled",
+        "sending",
+        "done",
+        "partial",
+        "failed",
+        "unconfirmed",
+      ])
       .optional(),
     page: z.coerce.number().int().min(1).max(1000000).default(1),
     limit: z.coerce.number().int().min(1).max(100).default(25),

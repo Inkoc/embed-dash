@@ -30,6 +30,9 @@ test("edit a history message across two channels", async ({ page }) => {
   ).toHaveCount(2);
   await page.getByRole("link", { name: "History", exact: true }).click();
   await page.getByRole("searchbox", { name: "Search history" }).fill(title);
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get("q"))
+    .toBe(title);
   await page.getByRole("link", { name: new RegExp(title) }).click();
   await page.getByRole("button", { name: "Edit", exact: true }).click();
   await expect(
@@ -50,6 +53,17 @@ test("edit a history message across two channels", async ({ page }) => {
   await expect(
     page.getByRole("list", { name: "Original channels" }),
   ).toContainText("#match-schedule");
+  await page.getByLabel("Title", { exact: true }).fill(`${title} discarded`);
+  await page.getByRole("button", { name: "Close editor", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Discard edits", exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/history\/[^?]+\?q=/);
+  await expect(
+    page.getByRole("heading", { name: title, exact: true }),
+  ).toBeFocused();
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue(title);
   await page.getByLabel("Title", { exact: true }).fill(`${title} revised`);
   await page.getByRole("link", { name: "History", exact: true }).click();
   await expect(

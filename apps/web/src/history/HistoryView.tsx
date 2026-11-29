@@ -39,6 +39,7 @@ import {
   localZone,
   historyRequest,
   destinationSummary,
+  failureSummary,
 } from "./presentation";
 import { startSend } from "../send/sendApi";
 import type { Session } from "../shell/SessionGate";
@@ -55,6 +56,7 @@ const statusLabel = {
   done: "All sent",
   partial: "Partial",
   failed: "Failed",
+  unconfirmed: "Unconfirmed",
   sending: "Sending",
 };
 async function load(url: string) {
@@ -227,48 +229,50 @@ export function HistoryList() {
           className={styles.filters}
           onSubmit={(event) => event.preventDefault()}
         >
-          <label className={styles.search}>
-            Search history{" "}
-            <kbd data-k="search" aria-hidden="true">
-              /
-            </kbd>
-            <input
-              data-shortcut="search"
-              type="search"
-              aria-describedby="history-search-hint"
-              ref={search}
-              value={searchValue}
-              onChange={(event) => {
-                pendingFocus.current = null;
-                setSearchValue(event.target.value);
-              }}
-              onKeyDown={(event) => {
-                if (event.key === "ArrowDown") {
-                  event.preventDefault();
-                  if (
-                    searchValue !== urlQuery ||
-                    query.isPlaceholderData ||
-                    query.isFetching
-                  ) {
-                    const next = new URLSearchParams(params);
-                    if (searchValue) next.set("q", searchValue);
-                    else next.delete("q");
-                    next.delete("page");
-                    pendingFocus.current = next.toString();
-                    if (searchValue !== urlQuery) change("q", searchValue);
-                  } else
-                    results.current
-                      ?.querySelector<HTMLAnchorElement>("a")
-                      ?.focus();
-                }
-              }}
-              placeholder="Message text, server or channel"
-              maxLength={500}
-            />
+          <div className={styles.search}>
+            <label>
+              Search history{" "}
+              <kbd data-k="search" aria-hidden="true">
+                /
+              </kbd>
+              <input
+                data-shortcut="search"
+                type="search"
+                aria-describedby="history-search-hint"
+                ref={search}
+                value={searchValue}
+                onChange={(event) => {
+                  pendingFocus.current = null;
+                  setSearchValue(event.target.value);
+                }}
+                onKeyDown={(event) => {
+                  if (event.key === "ArrowDown" || event.key === "Enter") {
+                    event.preventDefault();
+                    if (
+                      searchValue !== urlQuery ||
+                      query.isPlaceholderData ||
+                      query.isFetching
+                    ) {
+                      const next = new URLSearchParams(params);
+                      if (searchValue) next.set("q", searchValue);
+                      else next.delete("q");
+                      next.delete("page");
+                      pendingFocus.current = next.toString();
+                      if (searchValue !== urlQuery) change("q", searchValue);
+                    } else
+                      results.current
+                        ?.querySelector<HTMLAnchorElement>("a")
+                        ?.focus();
+                  }
+                }}
+                placeholder="Message text, server or channel"
+                maxLength={500}
+              />
+            </label>
             <span id="history-search-hint" className={styles.searchHint}>
               ↓ Move to results
             </span>
-          </label>
+          </div>
           <button
             type="button"
             className={styles.filterToggle}
@@ -446,7 +450,7 @@ export function HistoryList() {
                       onClick={() =>
                         returnRows.set(params.toString(), entry.id)
                       }
-                      to={`/history/${entry.id}?${params}`}
+                      to={`/history/${entry.id}${params.size ? `?${params}` : ""}`}
                     >
                       <span
                         className={styles.swatch}
@@ -469,13 +473,13 @@ export function HistoryList() {
                         ))}
                         {entry.deliveryFailures.length > 0 && (
                           <span className={styles.updateNotice}>
-                            Delivery: {entry.deliveryFailures.join(", ")} not
-                            sent
+                            Delivery: {failureSummary(entry.deliveryFailures)}{" "}
+                            not sent
                           </span>
                         )}
                         {entry.updateFailures.length > 0 && (
                           <span className={styles.updateNotice}>
-                            Update: {entry.updateFailures.join(", ")} not
+                            Update: {failureSummary(entry.updateFailures)} not
                             updated
                           </span>
                         )}
@@ -659,7 +663,7 @@ function Detail({ id, theme }: { id: string; theme: Theme }) {
             <p>Last edited {date(query.data.lastEditedAt)}</p>
           )}
           <Link
-            to={`/history?${params}`}
+            to={`/history${params.size ? `?${params}` : ""}`}
             state={{ historyBack: true }}
             aria-keyshortcuts="Escape"
           >
@@ -691,7 +695,9 @@ function Detail({ id, theme }: { id: string; theme: Theme }) {
               onClick={() => {
                 beginEdit(query.data);
                 void navigate("/", {
-                  state: { historyReturn: `/history/${id}?${params}` },
+                  state: {
+                    historyReturn: `/history/${id}${params.size ? `?${params}` : ""}`,
+                  },
                 });
               }}
             >
@@ -882,7 +888,8 @@ function Detail({ id, theme }: { id: string; theme: Theme }) {
                       <PublishOutcome target={target} />
                       {target.status === "failed" &&
                         !target.messageId &&
-                        !target.error?.code.startsWith("FORUM_") && (
+                        target.error?.code !== "FORUM_TAG_UNAVAILABLE" &&
+                        target.error?.code !== "FORUM_TITLE_REQUIRED" && (
                           <button
                             disabled={
                               retrying ||

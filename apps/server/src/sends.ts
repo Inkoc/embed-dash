@@ -912,7 +912,11 @@ export async function registerSends(
       conditions.push(
         "EXISTS (SELECT 1 FROM send_targets t WHERE t.send_id = s.id AND t.status != 'unknown')",
       );
-    if (query.status) {
+    if (query.status === "unconfirmed") {
+      conditions.push(
+        "s.status = 'failed' AND EXISTS (SELECT 1 FROM send_targets t WHERE t.send_id = s.id AND t.status = 'unknown') AND NOT EXISTS (SELECT 1 FROM send_targets t WHERE t.send_id = s.id AND t.status != 'unknown')",
+      );
+    } else if (query.status) {
       conditions.push("s.status = ?");
       params.push(query.status);
     }
