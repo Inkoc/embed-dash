@@ -2,6 +2,9 @@
 .editor {
   display: grid;
 }
+.editor[data-compact] {
+  container-type: inline-size;
+}
 .tray {
   display: grid;
   grid-template-rows: 0fr;
@@ -20,7 +23,8 @@
   min-height: 0;
   overflow: hidden;
 }
-.editor:focus-within .tray {
+.editor:focus-within .tray,
+.editor[data-held] .tray {
   grid-template-rows: 1fr;
   visibility: visible;
   opacity: 1;
@@ -29,7 +33,8 @@
     opacity var(--dur-base),
     visibility 0s;
 }
-.editor:focus-within .trayInner {
+.editor:focus-within .trayInner,
+.editor[data-held] .trayInner {
   padding-top: var(--space-2);
 }
 
@@ -244,5 +249,12 @@
   }
   .trayInner:has(.panel) {
     flex-wrap: wrap;
+  }
+}
+
+/* a compact toolbar in a narrow column (a field name beside the preview) drops the readout, so it wraps to two rows at most */
+@container (max-width: 30rem) {
+  .editor[data-compact] .readout {
+    display: none;
   }
 }

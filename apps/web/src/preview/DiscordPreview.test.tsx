@@ -130,3 +130,29 @@ test("an attached image shows in the preview, and a missing one leaves a placeho
     screen.getByRole("img", { name: "Embed thumbnail (didn’t load)" }),
   ).toBeTruthy();
 });
+
+test("beside a thumbnail, the large image and footer share its grid", () => {
+  show(
+    withIds({
+      content: "",
+      attachments: [],
+      embeds: [
+        {
+          ...emptyEmbed(),
+          title: "Both pictures",
+          image: "https://example.com/wide.png",
+          thumbnail: "https://example.com/thumb.png",
+          footer: { text: "Footer", iconUrl: "" },
+        },
+      ],
+    }),
+  );
+  const image = screen.getByRole("img", { name: "Embed image" });
+  const thumbnail = screen.getByRole("img", { name: "Embed thumbnail" });
+  const grid = thumbnail.parentElement!;
+  expect(grid.hasAttribute("data-thumbnail")).toBe(true);
+  // Both sit in the same grid as the thumbnail, so they can run under it;
+  // the e2e tests measure the layout itself.
+  expect(image.parentElement).toBe(grid);
+  expect(screen.getByText("Footer").closest("p")!.parentElement).toBe(grid);
+});

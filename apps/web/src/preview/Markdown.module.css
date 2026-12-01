@@ -1,4 +1,8 @@
 /* Discord's message markup, in Discord's own colours and metrics (the --dc-* group). */
+/* One fixed weight, not the browser's "bolder", so bold in a semibold title or field name doesn't jump to black. */
+.strong {
+  font-weight: var(--dc-weight-bold);
+}
 .code {
   padding: 0 var(--dc-chip-pad);
   border-radius: var(--dc-tag-radius);
@@ -60,6 +64,9 @@
   margin: var(--space-1) 0 0 var(--dc-list-indent);
   padding: 0;
   list-style: disc outside;
+}
+.list > li {
+  margin-bottom: var(--space-1);
 }
 ol.list {
   list-style-type: decimal;

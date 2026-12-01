@@ -1,5 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { expectHeaderFits, expectPhoneHeaderFits, padViews } from "./header.js";
 
 const preview = (page: Page) => page.getByTestId("preview-embed");
@@ -92,6 +92,110 @@ test("markdown in the description renders formatted in the preview", async ({
   await expect(embed.getByText("Secret boss")).toBeVisible();
   expect(await axe(page)).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test("a word in the title is bolded from its toolbar and shows bold in the preview", async ({
+  page,
+}) => {
+  const errors = collectErrors(page);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  const title = page.getByLabel("Title", { exact: true });
+  await title.fill("Patch notes");
+  await title.evaluate((input: HTMLInputElement) =>
+    input.setSelectionRange(0, 5),
+  );
+  const toolbar = page.getByRole("toolbar", { name: "Format Title" });
+  await expect(toolbar.getByRole("button")).toHaveCount(6);
+  await toolbar.getByRole("button", { name: "Bold" }).click();
+  await expect(title).toHaveValue("**Patch** notes");
+  await expect(title).toBeFocused();
+  await expect(preview(page).locator("strong", { hasText: "Patch" })).toHaveCSS(
+    "font-weight",
+    "700",
+  );
+  expect(await axe(page)).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test("pressing the control under a focused title or field name lands on the first click", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start from an example" }).click();
+  // A slow press: the tray's collapse (200ms) would finish before the release.
+  const press = async (target: Locator) => {
+    // Let the focused control's tray finish opening first.
+    await page.waitForTimeout(300);
+    const box = (await target.boundingBox())!;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(300);
+    // Within the pressed button's own key-cap dip; the collapse would be about 50px.
+    expect(
+      Math.abs((await target.boundingBox())!.y - box.y),
+    ).toBeLessThanOrEqual(2);
+    await page.mouse.up();
+  };
+
+  await page.getByLabel("Title", { exact: true }).focus();
+  await expect(
+    page.getByRole("toolbar", { name: "Format Title" }),
+  ).toBeVisible();
+  const titleLink = page.getByRole("button", { name: /Title links to/ });
+  await press(titleLink);
+  await expect(titleLink).toHaveAttribute("aria-expanded", "true");
+
+  await page
+    .getByRole("button", { name: /^Field\s*1/ })
+    .first()
+    .click();
+  await page.getByLabel("Name", { exact: true }).first().focus();
+  const value = page.getByLabel("Value", { exact: true }).first();
+  await press(value);
+  await expect(value).toBeFocused();
+});
+
+test("titles stay single-line and their toolbar keeps the description's keyboard model", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  const title = page.getByLabel("Title", { exact: true });
+  await title.focus();
+  await page.keyboard.insertText("Patch\nnotes");
+  await page.keyboard.press("Enter");
+  await page.evaluate(() => navigator.clipboard.writeText(" for\nwinter"));
+  await page.keyboard.press("ControlOrMeta+v");
+  await expect(title).toHaveValue(/winter/);
+  await expect(title).not.toHaveValue(/\n/);
+  await title.selectText();
+  await page.keyboard.press("Control+b");
+  await expect(title).not.toHaveValue(/\n/);
+  await expect(title).toHaveValue(/^\*\*Patch.notes.*\*\*$/);
+
+  // Tab moves into the toolbar at Bold; arrows, End and Home walk it, wrapping round.
+  const tools = page.getByRole("toolbar", { name: "Format Title" });
+  await page.keyboard.press("Tab");
+  await expect(tools.getByRole("button", { name: "Bold" })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(tools.getByRole("button", { name: "Italic" })).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(tools.getByRole("button", { name: "Spoiler" })).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(tools.getByRole("button", { name: "Bold" })).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(tools.getByRole("button", { name: "Spoiler" })).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(tools.getByRole("button", { name: "Bold" })).toBeFocused();
+  // One tab stop: the next Tab leaves the toolbar.
+  await page.keyboard.press("Tab");
+  expect(
+    await tools.evaluate((toolbar) => toolbar.contains(document.activeElement)),
+  ).toBe(false);
 });
 
 test("the signed-in bar keeps to one line without overlap from tablet to wide desktop", async ({
@@ -295,6 +399,117 @@ test("the preview resizes by drag, keys and presets", async ({ page }) => {
   await expect(handle).toHaveAttribute("aria-valuenow", String(max - 200));
   await page.getByRole("button", { name: "Desktop" }).click();
   await expect(handle).toHaveAttribute("aria-valuenow", "640");
+});
+
+test("embeds keep Discord's widths at both presets, and a large image runs under the thumbnail", async ({
+  page,
+}) => {
+  const picture = (width: number, height: number) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#456"/></svg>`;
+  await page.route("https://pictures.example/**", (route) =>
+    route.fulfill({
+      contentType: "image/svg+xml",
+      body: route.request().url().endsWith("wide.svg")
+        ? picture(1600, 900)
+        : picture(256, 256),
+    }),
+  );
+  const embed = (overrides: object) => ({
+    color: "#e8a33d",
+    title: "Harbour server",
+    url: "",
+    description: "",
+    author: { name: "", url: "", iconUrl: "" },
+    thumbnail: "",
+    image: "",
+    fields: [],
+    footer: { text: "", iconUrl: "" },
+    timestamp: "",
+    ...overrides,
+  });
+  await page.addInitScript(
+    (draft) => localStorage.setItem("embed-dash:draft", JSON.stringify(draft)),
+    {
+      content: "",
+      attachments: [],
+      embeds: [
+        embed({ description: "Short." }),
+        embed({
+          description:
+            "The harbour server restarts at six for the season update, so finish your voyage before then.",
+        }),
+        embed({
+          thumbnail: "https://pictures.example/thumb.svg",
+          image: "https://pictures.example/wide.svg",
+          footer: { text: "Made by the crew", iconUrl: "" },
+        }),
+        embed({
+          thumbnail: "https://pictures.example/thumb.svg",
+          footer: { text: "Made by the crew", iconUrl: "" },
+        }),
+      ],
+    },
+  );
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.goto("/");
+  await expect(
+    page.getByRole("button", { name: "Desktop", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  const [short, long, pictures, thumbOnly] = await preview(page).all();
+  const width = async (locator: Locator) =>
+    (await locator.boundingBox())!.width;
+  // A short embed fits its text; a long one stops at Discord's 516px.
+  expect(await width(short!)).toBeLessThan(300);
+  expect(await width(long!)).toBe(516);
+  const image = pictures!.getByRole("img", { name: "Embed image" });
+  const thumbnail = pictures!.getByRole("img", { name: "Embed thumbnail" });
+  await expect(image).toHaveJSProperty("complete", true);
+  // The image keeps its 400px cap rather than stretching the embed, and sits
+  // below the thumbnail, starting at the text's left edge.
+  expect(await width(image)).toBe(400);
+  expect(await width(pictures!)).toBe(432);
+  const imageBox = (await image.boundingBox())!;
+  const thumbBox = (await thumbnail.boundingBox())!;
+  const titleBox = (await pictures!.getByText("Harbour server").boundingBox())!;
+  expect(imageBox.y).toBeGreaterThan(thumbBox.y + thumbBox.height);
+  expect(imageBox.x).toBe(titleBox.x);
+  expect(imageBox.x + imageBox.width).toBeGreaterThan(thumbBox.x);
+  // The thumbnail starts 10px below the embed's top edge.
+  expect(thumbBox.y - (await pictures!.boundingBox())!.y).toBe(10);
+  // The footer follows the image across the embed; without an image it stays
+  // in the text column beside the thumbnail, leaving no gap above it.
+  const footerBox = async (locator: Locator) =>
+    (await locator.getByText("Made by the crew").boundingBox())!;
+  expect((await footerBox(pictures!)).y).toBeGreaterThan(
+    imageBox.y + imageBox.height,
+  );
+  const besideThumb = (await thumbOnly!
+    .getByRole("img", { name: "Embed thumbnail" })
+    .boundingBox())!;
+  const footerBeside = await footerBox(thumbOnly!);
+  expect(footerBeside.y).toBeLessThan(besideThumb.y + besideThumb.height);
+  expect(footerBeside.x + footerBeside.width).toBeLessThanOrEqual(
+    besideThumb.x,
+  );
+
+  // At the Phone preset an embed with enough text fills the message body, and
+  // the image shrinks to the room inside the embed.
+  await page.getByRole("button", { name: "Phone", exact: true }).click();
+  const body = await long!.evaluate((el) => {
+    const parent = getComputedStyle(el.parentElement!);
+    return (
+      el.parentElement!.clientWidth -
+      parseFloat(parent.paddingLeft) -
+      parseFloat(parent.paddingRight)
+    );
+  });
+  await expect.poll(async () => width(long!)).toBeCloseTo(body, 0);
+  expect(await width(long!)).toBeLessThan(516);
+  expect(await width(pictures!)).toBeCloseTo(body, 0);
+  expect(await width(image)).toBeLessThan(400);
+  expect((await image.boundingBox())!.x + (await width(image))).toBeLessThan(
+    (await pictures!.boundingBox())!.x + (await width(pictures!)),
+  );
 });
 
 test("the composer passes axe and loads cleanly under the CSP", async ({

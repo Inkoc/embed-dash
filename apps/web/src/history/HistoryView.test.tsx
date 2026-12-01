@@ -27,9 +27,11 @@ function show(path = "/history") {
         new QueryClient({ defaultOptions: { queries: { retry: false } } })
       }
     >
-      <MemoryRouter initialEntries={[path]}>
-        <HistoryList />
-      </MemoryRouter>
+      <DraftProvider>
+        <MemoryRouter initialEntries={[path]}>
+          <HistoryList />
+        </MemoryRouter>
+      </DraftProvider>
     </QueryClientProvider>,
   );
 }

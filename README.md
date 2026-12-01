@@ -14,7 +14,7 @@ docker compose up --build
 
 Open <http://127.0.0.1:8742> and sign in with the instance password. The composer starts blank ("Start from an example" fills in a sample); the top bar shows which bot is connected. Write the message, choose **Choose channels**, tick the channels (search by channel name, server name or ID), then **Send** and confirm. Each channel reports its result, with **Retry** for failures; then start the next one with **Compose a new message**, or **Keep this draft** to send it to more channels. SQLite and uploaded files live in the named `embed-data` volume and migrations run at startup. Stop with `docker compose down`; the volume persists.
 
-The bot must already be in your servers. When you invite it, give it **View Channels**, **Send Messages** and **Embed Links**, plus **Attach Files** if you send files; channels where it lacks these are shown but can't be ticked. Mentions in a message don't notify anyone unless you allow it in the send options. Forum channels are listed but not yet supported, and sent messages can't be edited from the app yet. Running behind an HTTPS reverse proxy? Set `TRUST_PROXY` (see below) or `PUBLIC_URL`, otherwise sign-in is refused, and the sign-in page says which of the two to set.
+The bot must already be in your servers. When you invite it, give it **View Channels**, **Send Messages** and **Embed Links**, plus **Attach Files** if you send files; channels where it lacks these are shown but can't be ticked. To edit a message the bot posted outside this app by pasting its link (History, **Edit a message by link**), it also needs **Read Message History** in that channel; the invite link the app offers asks for it, and a bot invited earlier can be given it in the server's role settings. Mentions in a message don't notify anyone unless you allow it in the send options. Running behind an HTTPS reverse proxy? Set `TRUST_PROXY` (see below) or `PUBLIC_URL`, otherwise sign-in is refused, and the sign-in page says which of the two to set.
 
 ### Secret files
 
@@ -49,7 +49,7 @@ Secrets are read once, at startup. After changing a secret file, recreate the co
 
 ### Troubleshooting
 
-`docker compose logs embed-dash` shows the server's log. Shortly after startup it checks the bot token with Discord once and logs one line about it; the server keeps running whatever the answer, and the top bar says the same thing as "Not connected" with the reason.
+`docker compose logs embed-dash` (or `docker logs embed-dash`, since the container is named `embed-dash`) shows the server's log. Shortly after startup it checks the bot token with Discord once and logs one line about it; the server keeps running whatever the answer, and the top bar says the same thing as "Not connected" with the reason.
 
 - **"Discord: connected as …"**: the token works.
 - **"the bot token was refused"** (top bar: _token refused_): the token file doesn't hold a valid bot token. Copy it again from the **Bot** page in the developer portal (**Reset Token**); the client secret and the application ID from **OAuth2** or **General Information** are not the token. Save it as above and run `docker compose up -d --force-recreate`.
@@ -66,7 +66,7 @@ mise install && pnpm install
 BOT_TOKEN_FILE=./secrets/bot_token.txt ADMIN_PASSWORD_FILE=./secrets/admin_password.txt DATA_DIR=./data pnpm dev
 ```
 
-Open the Vite URL printed in the terminal (normally <http://localhost:5173>). Vite binds to `127.0.0.1` and proxies `/api` to the server on port 8742. Run the command from the repository root: relative secret and data paths resolve against pnpm's invoking directory (`INIT_CWD`), or the process working directory outside pnpm. The server defaults to `HOST=127.0.0.1`; Docker sets `HOST=0.0.0.0` inside the container while Compose publishes only on localhost. Environment variables are read at startup; `.env.example` documents them, and `.env` files are not loaded automatically. Compose mounts the secret and sets its own configuration.
+Open the Vite URL printed in the terminal (normally <http://localhost:5173>). Vite binds to `127.0.0.1` and proxies `/api` to the server on port 8742. Run the command from the repository root: relative secret and data paths resolve against pnpm's invoking directory (`INIT_CWD`), or the process working directory outside pnpm. The server defaults to `HOST=127.0.0.1`; Docker sets `HOST=0.0.0.0` inside the container while Compose publishes on localhost unless `BIND_ADDRESS` says otherwise. Environment variables are read at startup; `.env.example` documents them, and `.env` files are not loaded automatically. Compose mounts the secret and sets its own configuration.
 
 ```sh
 pnpm test
@@ -117,8 +117,28 @@ who can reach the instance can use its bot, so keep the published address on
 `127.0.0.1`, including when using Docker. Do not expose this mode to your LAN
 or the internet. Invalid modes fail startup.
 
-`PORT` sets the server listening port (default 8742). Compose maps
-`127.0.0.1:8742:8742`; change the host port on the left to publish elsewhere.
+`PORT` sets the server listening port (default 8742). Compose publishes it on
+`127.0.0.1:8742` by default; change the host port on the left of the mapping to
+publish elsewhere.
+
+### Reaching it from other devices
+
+By default only the machine running Docker can open the app. To use it from
+your LAN or over a VPN (WireGuard, Tailscale), put `BIND_ADDRESS` in a `.env`
+file next to `compose.yaml` and recreate the container:
+
+```sh
+echo 'BIND_ADDRESS=0.0.0.0' >> .env
+docker compose up -d --force-recreate
+```
+
+`0.0.0.0` listens on every interface; a single address (for example your
+Tailscale IP) limits it to that network. Keep `AUTH_MODE=password` or
+`discord` when you do this. Over a plain LAN the password travels unencrypted,
+so prefer a VPN or an HTTPS reverse proxy. **Do not use `0.0.0.0` on a server
+with a public IP:** Docker's published ports bypass host firewalls such as
+`ufw` and `firewalld`, so the app would be reachable from the internet. Use an
+HTTPS reverse proxy there instead.
 If changing the container port, also update its environment, mapping and health
 check. The development Vite proxy targets port 8742.
 

@@ -147,7 +147,7 @@ test.each([
   expect(result.ok).toBe(false);
   if (!result.ok) expect(result.error).toContain(expected);
 });
-test("content-only objects and minimally populated embeds get composer defaults", () => {
+test("content-only objects and minimally populated embeds get composer defaults, and no colour stays none", () => {
   expect(importMessageJson('{"content":"Hello"}')).toEqual({
     ok: true,
     message: { content: "Hello", embeds: [], attachments: [] },
@@ -156,6 +156,7 @@ test("content-only objects and minimally populated embeds get composer defaults"
   const result = importMessageJson('{"embeds":[{"title":"Hello"}]}');
   expect(result.ok && result.message.embeds[0]).toEqual({
     ...emptyEmbed(),
+    color: "",
     title: "Hello",
   });
 });
@@ -207,7 +208,9 @@ test.each([
     expect(result.notices).toEqual([]);
     expect(result.message.content).toBe(data.content ?? "");
     expect(result.message.embeds).toEqual(
-      data.embeds ? [{ ...emptyEmbed(), title: "Evening programme" }] : [],
+      data.embeds
+        ? [{ ...emptyEmbed(), color: "", title: "Evening programme" }]
+        : [],
     );
   },
 );
@@ -273,7 +276,7 @@ test("options left off are not reported, and left-out components say why in plai
   });
 });
 
-test.each(["#12", "#zz", "123456", "#1234567", ""])(
+test.each(["#12", "#zz", "123456", "#1234567"])(
   "omits invalid export colour %s with a notice",
   (color) => {
     const result = exportMessageJson(
@@ -291,6 +294,19 @@ test.each(["#12", "#zz", "123456", "#1234567", ""])(
     expect(importMessageJson(result.json).ok).toBe(true);
   },
 );
+
+test("an embed with no side colour exports without one and without a notice", () => {
+  const result = exportMessageJson(
+    {
+      content: "",
+      attachments: [],
+      embeds: [{ ...emptyEmbed(), title: "Hello", color: "" }],
+    },
+    new Date("2026-11-27T18:00:00Z"),
+  );
+  expect(JSON.parse(result.json).embeds[0]).not.toHaveProperty("color");
+  expect(result.notices).toEqual([]);
+});
 
 test.each([
   [{ content: 1 }, "Message text must be text."],

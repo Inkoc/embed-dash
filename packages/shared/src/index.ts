@@ -1,4 +1,5 @@
 import { attachmentReference, linkProblem } from "./links.js";
+import { isImportedFileId } from "./keptFiles.js";
 import { z } from "zod";
 import {
   completeButtonRows,
@@ -52,7 +53,7 @@ export const embedFieldSchema = z.object({
   inline: z.boolean(),
 });
 export const embedDraftSchema = z.object({
-  /** `#rrggbb`, or whatever is half-typed in the hex box. */
+  /** `#rrggbb`, empty for no side colour, or whatever is half-typed in the hex box. */
   color: z.string(),
   title: z.string(),
   url: z.string(),
@@ -189,7 +190,7 @@ export const megabytes = (bytes: number) =>
 /** Why a file can't be added, or null; the server enforces the same limits. */
 export function uploadProblem(
   file: { name: string; size: number },
-  attached: readonly { size: number }[],
+  attached: readonly { id?: string; size: number }[],
   maxFileBytes: number,
 ): string | null {
   if (file.size === 0) return `${file.name} is empty.`;
@@ -197,7 +198,13 @@ export function uploadProblem(
     return `${file.name} is ${megabytes(file.size)}; each file can be at most ${megabytes(maxFileBytes)}.`;
   if (attached.length >= uploadLimits.attachmentsPerMessage)
     return `A message holds at most ${uploadLimits.attachmentsPerMessage} files.`;
-  const total = attached.reduce((sum, item) => sum + item.size, 0) + file.size;
+  // Files Discord holds aren't sent again, so they add nothing to what the edit uploads.
+  const total =
+    attached.reduce(
+      (sum, item) =>
+        item.id && isImportedFileId(item.id) ? sum : sum + item.size,
+      0,
+    ) + file.size;
   if (total > uploadLimits.messageBytes)
     return `Adding ${file.name} would pass the ${megabytes(uploadLimits.messageBytes)} limit for one message.`;
   return null;
@@ -388,7 +395,10 @@ export function validateMessage(
       "Files",
       `A message holds at most ${uploadLimits.attachmentsPerMessage} files; remove ${files.length - uploadLimits.attachmentsPerMessage}.`,
     );
-  const bytes = files.reduce((sum, file) => sum + file.size, 0);
+  const bytes = files.reduce(
+    (sum, file) => (isImportedFileId(file.id) ? sum : sum + file.size),
+    0,
+  );
   if (bytes > uploadLimits.messageBytes)
     add(
       "attachments",
@@ -402,11 +412,16 @@ export function validateMessage(
         `File ${i + 1}`,
         `${file.filename} is no longer on the server. Remove it and upload the file again.`,
       );
-    if (files.findIndex((other) => other.filename === file.filename) !== i)
+    const twin = files.findIndex((other) => other.filename === file.filename);
+    const kept = isImportedFileId(file.id);
+    // Two files Discord already holds can't be uploaded again, and nothing is sent for them.
+    if (twin !== i && !(kept && isImportedFileId(files[twin]!.id)))
       add(
         `attachments.${i}`,
         `File ${i + 1}`,
-        `Another file is also named ${file.filename}. Remove this ${megabytes(file.size)} one and upload it again; it is given a new name.`,
+        kept
+          ? `Another file is also named ${file.filename}. Remove one of them.`
+          : `Another file is also named ${file.filename}. Remove this ${megabytes(file.size)} one and upload it again; it is given a new name.`,
       );
   });
 
@@ -420,7 +435,8 @@ export function validateMessage(
         "This embed is empty. Add a title, description, field, author, footer or image, or remove it.",
       );
     }
-    if (!hexColor.test(embed.color))
+    // An empty colour is a bar-less embed, which Discord draws in its own grey.
+    if (embed.color !== "" && !hexColor.test(embed.color))
       add(
         `${at}.color`,
         `${name} side colour`,
@@ -555,9 +571,21 @@ export const channelPermissions = [
 ] as const;
 export type ChannelPermission = (typeof channelPermissions)[number]["key"];
 
-/** Adds the bot to a server with exactly the permissions it checks for. */
+/**
+ * Not needed to post, so channels aren't marked without it; only opening a
+ * message by its link reads one, and the invite asks for it up front.
+ */
+export const readHistoryPermission = {
+  label: "Read Message History",
+  bit: 1n << 16n,
+} as const;
+
+/** Adds the bot to a server with the permissions it checks for, plus the one for opening messages by link. */
 export function inviteUrl(clientId: string): string {
-  const permissions = channelPermissions.reduce((all, p) => all | p.bit, 0n);
+  const permissions = channelPermissions.reduce(
+    (all, p) => all | p.bit,
+    readHistoryPermission.bit,
+  );
   return `https://discord.com/oauth2/authorize?client_id=${encodeURIComponent(clientId)}&scope=bot&permissions=${permissions}`;
 }
 
@@ -921,6 +949,8 @@ export const historyEntrySchema = z.object({
     )
     .default([]),
   unconfirmed: z.boolean().default(false),
+  /** Opened from a Discord link, not sent from here. */
+  imported: z.boolean().default(false),
   updateFailureCount: z.number().int().nonnegative().default(0),
   status: sendResultSchema.shape.status,
 });
@@ -937,12 +967,21 @@ export const historyResponseSchema = z.object({
   ),
 });
 export const historyDetailSchema = sendResultSchema.extend({
+  imported: z.boolean().optional(),
   retainedUploads: z.array(z.string()).optional(),
   payload: messagePayloadSchema,
   createdAt: z.number(),
 });
 export type HistoryDetail = z.infer<typeof historyDetailSchema>;
 
+/** The answer to opening a message by link: the entry to edit, and how it came to be in History. */
+export const importResultSchema = historyDetailSchema.extend({
+  outcome: z.enum(["added", "known", "linked"]),
+});
+export type ImportResult = z.infer<typeof importResultSchema>;
+
+export * from "./keptFiles.js";
+export * from "./messageImport.js";
 export {
   importMessageJson,
   exportMessageJson,

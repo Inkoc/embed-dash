@@ -27,7 +27,10 @@ function discordEmbed(embed: EmbedDraft, sentAt: Date): APIEmbed {
     title: present(embed.title),
     url: present(embed.url),
     description: present(embed.description),
-    color: Number.parseInt(embed.color.slice(1), 16),
+    // Left out when there is none, so an edit that replaces the embed leaves it colourless.
+    color: /^#[0-9a-f]{6}$/i.test(embed.color)
+      ? Number.parseInt(embed.color.slice(1), 16)
+      : undefined,
     timestamp: timestamp?.toISOString(),
     author: name
       ? {

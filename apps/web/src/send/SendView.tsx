@@ -516,7 +516,8 @@ function NoServers({
       <p>
         Invite {bot.data ? <b>{bot.data.name}</b> : "the bot"} to a server you
         manage, then refresh. The invite asks for View Channel, Send Messages,
-        Embed Links and Attach Files.
+        Embed Links and Attach Files, and Read Message History for editing
+        messages by link.
       </p>
       <div className={styles.actions}>
         {bot.data && (

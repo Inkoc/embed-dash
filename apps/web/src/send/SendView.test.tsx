@@ -134,7 +134,7 @@ test("a bot in no servers offers its invite link", async () => {
     await screen.findByRole("link", { name: /Invite the bot/ }),
   ).toHaveAttribute(
     "href",
-    "https://discord.com/oauth2/authorize?client_id=42&scope=bot&permissions=52224",
+    "https://discord.com/oauth2/authorize?client_id=42&scope=bot&permissions=117760",
   );
 });
 

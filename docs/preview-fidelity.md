@@ -8,14 +8,18 @@ What the live preview renders for each part of a message, why we believe Discord
 |---|---|---|
 | Discord developer docs, [message formatting reference](https://docs.discord.com/developers/reference#message-formatting) | read 27 November 2026 | Mention, custom emoji and timestamp syntax; the seven timestamp styles |
 | Discord support, [Markdown Text 101](https://support.discord.com/hc/en-us/articles/210298617-Markdown-Text-101-Chat-Formatting-Bold-Italic-Underline) | read 27 November 2026 | The markdown grammar in message text |
-| [Carl-bot embed documentation](https://github.com/botlabs-gg/carlbot-docs/blob/master/docs/embeds.md) | read 27 November 2026 | Community observations of which embed parts ignore formatting |
-| Discord desktop client | **not yet checked** | No Discord client could be run where this was built. The first person to compare the fixtures against a real client should record the build here (Settings, bottom of the left column, e.g. "Stable 412345") and correct any row marked *observed* or *assumed* that disagrees. |
+| Discord developer docs, [embed object](https://docs.discord.com/developers/resources/message#embed-object) | read 29 November 2026 | Field names and limits only; it says nothing about which parts render markdown |
+| [Carl-bot embed documentation](https://github.com/botlabs-gg/carlbot-docs/blob/master/docs/embeds.md) | read 27 November 2026 | Community observations: titles have "limited" markdown support (it groups author and footer with titles, so it doesn't settle those) |
+| [Pycord guide, embeds](https://github.com/Pycord-Development/guide/pull/229/files) | read 29 November 2026 | A coarse yes/no table from bot makers: titles and field names take markdown but not links (bold shown); field values take both; author name and footer text take none. It doesn't name the individual styles |
+| Discord support community, [named links in embed field names](https://support.discord.com/hc/en-us/community/posts/360055176452-Allow-Named-Links-in-the-name-of-an-embed-field) | read 29 November 2026 | A feature request confirming masked links in field names show as typed |
+| Discord desktop client, screenshots of real messages beside the same messages in the preview | 29 November 2026 (client build not recorded) | Embed width, where the large image and footer sit beside a thumbnail, list spacing and footer text (the *Layout* rows marked *compared*). The markdown fixtures haven't been checked against a client yet; whoever does should record the build here (Settings, bottom of the left column, e.g. "Stable 412345") and correct any row marked *observed* or *assumed* that disagrees. |
 
-Discord publishes the grammar for messages but no per-field matrix for embeds, so every row says where its expectation comes from:
+Discord publishes the grammar for messages but no per-field matrix for embeds (its embed object reference lists the parts and limits only), so every row says where its expectation comes from:
 
 - **documented**: stated in Discord's own docs above.
 - **observed**: widely reported by bot makers (and consistent with how Discord's clients have behaved for years), but not stated by Discord.
 - **assumed**: our best reading, to be confirmed against a client.
+- **compared**: measured on screenshots of a real Discord client next to the preview.
 
 ## Which parts get which formatting
 
@@ -23,8 +27,12 @@ Discord publishes the grammar for messages but no per-field matrix for embeds, s
 |---|---|---|
 | Message text | Full grammar (below), including masked links | documented |
 | Embed description, field values | Full grammar, including masked links, headings, lists and subtext | observed |
-| Embed title, field names | Bold, italic, underline, strikethrough, inline code, spoilers, custom emoji, timestamps. Links, mentions, headings, quotes, lists and code blocks show as typed | observed (styles, links, mentions); assumed (timestamps, spoilers) |
-| Author name, footer text | No formatting at all; shown exactly as typed | observed |
+| Embed title, field names | Bold, italic, underline, strikethrough, inline code, spoilers, custom emoji, timestamps. Links, mentions, headings, subtext, quotes, lists and code blocks show as typed; triple backticks on one line make inline code | observed (bold, italic, links, mentions); observed for the part as a whole only, not per style (underline, strikethrough, inline code); assumed (spoilers, timestamps, triple backticks) |
+| Author name, footer text | No formatting at all; shown exactly as typed | observed (Pycord guide) |
+
+### Formatting tools per part
+
+The composer offers a part only the formatting it renders. Message text, the description and field values get the full toolbar (styles, link, code block, quote, list, heading, mention, timestamp). The title and field names get a compact toolbar with just the inline styles: bold, italic, underline, strikethrough, inline code and spoiler, with Ctrl/⌘ + B, I and U. Spoiler is the one assumed style among them: no client check confirms that Discord hides it in a title or field name, so the preview's spoiler bar there is our expectation, not a confirmed match. If Discord doesn't render it, readers see the `||` markers as typed. Custom emoji and timestamps also render there, but have no button; typing them still works. Author name, footer text and button labels get no toolbar.
 
 ## Fixtures
 
@@ -67,7 +75,11 @@ Expected output is the markup the preview renders, without class names. `ID` sta
 
 | Fixture | Input | Renders as | Evidence |
 |---|---|---|---|
-| inline-styles | ``**b** *i* __u__ ~~s~~ `c` \|\|sp\|\|`` | each style, spoiler hidden | observed; assumed (spoiler) |
+| inline-styles | ``**b** *i* __u__ ~~s~~ `c` \|\|sp\|\|`` | each style, spoiler hidden | observed (bold, italic); whole-part only (underline, strikethrough, code); assumed (spoiler) |
+| inline-nested | `***__all three__***` | bold, italic and underlined | observed |
+| inline-escape | `\*not italic\*` | literal asterisks | observed |
+| inline-code-block | ` ```const a = 1;``` ` | inline code, not a code block | assumed |
+| inline-subtext | `-# small **print**` | the `-#` as typed; the bold still applies | observed (no block syntax in titles); assumed (subtext) |
 | inline-link | `[docs](https://example.com) https://example.com` | shown as typed | observed |
 | inline-mention | `<@ID> <#ID>` | shown as typed | observed |
 | inline-blocks | `# Not a heading` / `> not a quote` / `- not a list` | shown as typed, line by line | observed |
@@ -95,9 +107,20 @@ Expected output is the markup the preview renders, without class names. `ID` sta
 
 ## Layout
 
+Sizes are CSS pixels at Discord's default zoom and the browser's default font size.
+
 | Behaviour | Evidence |
 |---|---|
+| An embed is as wide as its content needs, up to 516px (4px colour bar included); it doesn't stretch across the message. The same message (a heading, four fields, a thumbnail and a footer) measured about 383px in Discord and 407px in the preview: 24px (6%) wider, because the stand-in font sets the longest line wider (see *Font* below) | compared |
+| Inside the embed: 8px padding at the top, 16px right and bottom, 12px left of the text. The thumbnail is at most 80 by 80px, top right, 10px below the embed's top edge and 16px from the text | compared |
+| The large image is shown at its own size, at most 400px wide and 300px tall, shrinking with the embed in a narrow chat. The same message with a large image added is 432px wide in the preview and about 430px in Discord, since the image sets the width | compared |
+| With a thumbnail, the large image runs under it across the whole embed, starting at the text's left edge, and the footer follows it there | compared |
+| With a thumbnail and no large image, the footer stays in the text column beside the thumbnail | assumed |
+| List items sit 4px apart (18px lines, a new item every 22px) | compared |
+| Bold is one fixed weight (700) wherever it sits, so in a title or field name, which are already semibold (600), bold is only a little heavier than the text around it | assumed |
+| Footer text is 12px semibold in the body text colour, not the muted grey of the message time | compared |
 | Up to three inline fields share a row; two when a thumbnail takes the right edge; each row's fields split the width evenly | observed |
+| Inline fields don't widen the embed beyond what their text needs, so an embed of short inline fields can be narrow | assumed |
 | A field that isn't inline takes the full row and ends the run of inline fields before it | observed |
 | Colour bar on the left; thumbnail top right beside the text; image below the fields; footer last, with its icon and the time after a bullet | observed |
 | All ten embeds a message can carry are shown, in order | documented (limit) |
@@ -108,12 +131,13 @@ Expected output is the markup the preview renders, without class names. `ID` sta
 
 Deliberate, or not covered yet:
 
-- **Font.** Noto Sans stands in for Discord's own typeface, so line breaks can fall in slightly different places. Code uses the system's monospace font.
+- **Font.** Noto Sans stands in for Discord's own typeface. It sets the same text about 10% wider, so line breaks can fall in slightly different places, an embed sized by its text comes out a little wider, and description and field text looks a touch larger. Code uses the system's monospace font.
 - **Links are always underlined.** Discord underlines only on hover. The link colour alone isn't distinct enough from body text to be the only cue, and accessibility comes first.
 - **Chips in a linked title.** A timestamp, inline code or revealed spoiler in a title with a link uses a lighter tint than elsewhere, so the link-coloured text keeps AA contrast.
 - **Light-theme mention ink** is a little darker than Discord's so it passes AA contrast on the embed, like the light link colour.
 - **Mention names.** With no server context, user, role and channel mentions show Discord's fallback labels ("@unknown-user", "@deleted-role", "#unknown"). The ID is in the chip's tooltip. Readers in the server see the real names.
-- **Narrow inline fields.** When the fields area is narrower than 20rem (a narrow preview beside the editor on a tablet), inline fields sit two per row instead of three, so ordinary words don't split mid-word in columns too thin to hold them.
+- **Narrow inline fields** (assumed; not checked against a client). When the message is too narrow to give the fields 20rem (a narrow preview beside the editor on a tablet), inline fields sit two per row instead of three, so ordinary words don't split mid-word in columns too thin to hold them.
+- **Theme greys.** Text and embed colours are Discord's default dark and light themes; a client set to another theme shows different greys.
 - **Code blocks** aren't syntax-highlighted.
 - **Unicode emoji** use the system emoji font, not Discord's emoji images, and are not enlarged when a message is only emoji.
 - **Slash-command and server-navigation links** (`</name:id>`, `<id:customize>`) show as typed; they need a server to resolve.
