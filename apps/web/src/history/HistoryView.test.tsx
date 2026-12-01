@@ -639,6 +639,8 @@ test.each([false, true])(
     vi.stubGlobal("fetch", () => new Promise(() => {}));
     show();
     const search = screen.getByRole("searchbox");
+    const hint = document.getElementById("history-search-hint")!;
+    expect(hint.hidden).toBe(hidden);
     if (hidden) expect(search).not.toHaveAttribute("aria-describedby");
     else
       expect(search).toHaveAttribute("aria-describedby", "history-search-hint");

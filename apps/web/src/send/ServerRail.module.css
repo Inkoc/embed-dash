@@ -150,7 +150,11 @@
   }
 }
 
-.shortName {
+.stripName {
+  max-inline-size: var(--server-name-max);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: var(--text-label);
   font-weight: var(--weight-label);
 }
