@@ -4,6 +4,7 @@ import { keepTabInside } from "./dialogTab";
 
 interface Props {
   open: boolean;
+  pending?: boolean;
   title: string;
   children: ReactNode;
   confirmLabel: string;
@@ -17,6 +18,7 @@ interface Props {
 /** Asks before something that can't be undone; Cancel has focus, so Enter is the safe answer. */
 export function ConfirmDialog({
   open,
+  pending = false,
   title,
   children,
   confirmLabel,
@@ -46,6 +48,9 @@ export function ConfirmDialog({
       className={styles.dialog}
       aria-labelledby={titleId}
       aria-describedby={bodyId}
+      onCancel={(event) => {
+        if (pending) event.preventDefault();
+      }}
       onClose={onCancel}
       onKeyDown={keepTabInside}
       onClick={(event) => {
@@ -59,6 +64,7 @@ export function ConfirmDialog({
         </div>
         <div className={styles.actions}>
           <button
+            disabled={pending}
             ref={cancel}
             type="button"
             className={styles.cancel}
@@ -66,7 +72,12 @@ export function ConfirmDialog({
           >
             {cancelLabel}
           </button>
-          <button type="button" className={styles[tone]} onClick={onConfirm}>
+          <button
+            disabled={pending}
+            type="button"
+            className={styles[tone]}
+            onClick={onConfirm}
+          >
             {confirmLabel}
           </button>
         </div>

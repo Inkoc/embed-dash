@@ -109,3 +109,24 @@ Environment variables, documented in `.env.example`; secrets as files under `/ru
 - **Mentions suppressed by default** (`allowed_mentions.parse = []` on create and edit); the composer can opt in per send.
 - **Delivery is sequential per send** through the client's rate limiter; parallelism is not needed for tens of channels.
 - **Licence: AGPL-3.0.** Copies run as a network service with modifications must share their source, which suits a self-hosted server app.
+
+### Removing a send
+
+`POST /api/sends/:id/delete` accepts `{ alsoDeleteFromDiscord: boolean }`.
+It returns `{ removed, results }`; each result identifies a target and channel,
+with `deleted`, `already-deleted`, `skipped` (no message ID), or `failed` and a
+safe reason. With Discord deletion enabled, every identified copy is attempted;
+Discord 404/10008 is already deleted. Forum copies use the stored thread/message
+ID as the channel. Any failure keeps the send for retry or History-only removal.
+Confirmed deletions retain the existing `MESSAGE_DELETED` marker so edits cannot
+update them. Removing History cascades its targets and edit runs; its uploads
+become eligible for the regular unreferenced-upload retention sweep, while files
+still referenced by another send or template remain protected.
+
+Deletion claims the same per-send exclusion checked by edits, retries and imports
+before awaiting Discord. Publication in progress also blocks deletion, and
+publication retries respect that exclusion. The claim is released after the
+request; interrupted requests can safely be retried because missing messages
+count as success. No schema migration is required. `DELETE /api/sends/:id`
+continues to cancel waiting schedules; waiting schedules cannot use the removal
+endpoint. Deleting the bot's own messages requires no Manage Messages permission.

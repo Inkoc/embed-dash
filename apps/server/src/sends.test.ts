@@ -3108,3 +3108,168 @@ test("History qualifies failed copies when channel names repeat across servers",
     "Lanternfall Cup EU: #news",
   ]);
 });
+
+const removeSend = (s: Setup, id: string, alsoDeleteFromDiscord = true) =>
+  s.app.inject({
+    method: "POST",
+    url: `/api/sends/${id}/delete`,
+    headers: s.headers,
+    payload: { alsoDeleteFromDiscord },
+  });
+
+test("deletion removes all Discord copies and History, including an already missing copy", async () => {
+  const s = await setup();
+  const send = await sent(s, [news, results]);
+  s.fake.messages.splice(
+    s.fake.messages.findIndex((m) => m.channelId === news),
+    1,
+  );
+  const response = await removeSend(s, send.id);
+  expect(response.statusCode).toBe(200);
+  expect(response.json()).toMatchObject({
+    removed: true,
+    results: [{ status: "already-deleted" }, { status: "deleted" }],
+  });
+  expect(s.fake.messages).toHaveLength(0);
+  expect((await read(s, send.id)).statusCode).toBe(404);
+});
+
+test("permission failure keeps History with per-copy reasons; retry tolerates earlier deletions", async () => {
+  const s = await setup();
+  const send = await sent(s, [news, results]);
+  s.fake.failDelete(results, { status: 403, code: 50013 });
+  const response = await removeSend(s, send.id);
+  expect(response.json()).toMatchObject({
+    removed: false,
+    results: [
+      { status: "deleted" },
+      { status: "failed", reason: expect.stringContaining("permission") },
+    ],
+  });
+  expect((await read(s, send.id)).statusCode).toBe(200);
+  expect((await removeSend(s, send.id)).json()).toMatchObject({
+    removed: true,
+    results: [{ status: "already-deleted" }, { status: "deleted" }],
+  });
+});
+
+test("History-only removal leaves Discord untouched, including after a failure", async () => {
+  const s = await setup();
+  const send = await sent(s, [news]);
+  s.fake.failDelete(news, { status: 403, code: 50013 });
+  expect((await removeSend(s, send.id)).json().removed).toBe(false);
+  expect((await removeSend(s, send.id, false)).json()).toEqual({
+    removed: true,
+    results: [],
+  });
+  expect(s.fake.messages).toHaveLength(1);
+  expect((await read(s, send.id)).statusCode).toBe(404);
+});
+
+test("copies without IDs do not block deletion; schedules use cancel", async () => {
+  const s = await setup();
+  s.fake.fail(results, { status: 403, code: 50013 });
+  const send = await sent(s, [news, results]);
+  expect((await removeSend(s, send.id)).json()).toMatchObject({
+    removed: true,
+    results: [{ status: "deleted" }, { status: "skipped" }],
+  });
+  const id = randomUUID();
+  await s.app.inject({
+    method: "POST",
+    url: "/api/sends",
+    headers: s.headers,
+    payload: {
+      id,
+      payload: payload(),
+      channelIds: [news],
+      scheduledAt: new Date(Date.now() + 3600000).toISOString(),
+    },
+  });
+  expect((await removeSend(s, id)).statusCode).toBe(409);
+});
+
+test("deletion claims the shared send lock before awaiting Discord", async () => {
+  const s = await setup();
+  const send = await sent(s, [news]);
+  const original = createDiscord(s.config);
+  let release!: () => void;
+  let entered!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const started = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  const sqlite = openDatabase(s.config.dataDir);
+  const app = Fastify();
+  await registerSends(app, s.config, sqlite, {
+    ...original,
+    deleteMessage: async () => {
+      entered();
+      await gate;
+    },
+  });
+  cleanups.push(async () => {
+    await app.close();
+    sqlite.close();
+  });
+  const deleting = app
+    .inject({
+      method: "POST",
+      url: `/api/sends/${send.id}/delete`,
+      payload: { alsoDeleteFromDiscord: true },
+    })
+    .then((r) => r);
+  await started;
+  expect(
+    (
+      await app.inject({
+        method: "POST",
+        url: `/api/sends/${send.id}/retry`,
+        payload: {},
+      })
+    ).statusCode,
+  ).toBe(409);
+  expect(
+    (
+      await app.inject({
+        method: "PUT",
+        url: `/api/sends/${send.id}`,
+        payload: { id: randomUUID(), payload: payload() },
+      })
+    ).statusCode,
+  ).toBe(409);
+  expect(
+    (
+      await app.inject({
+        method: "POST",
+        url: `/api/sends/${send.id}/delete`,
+        payload: { alsoDeleteFromDiscord: false },
+      })
+    ).statusCode,
+  ).toBe(409);
+  release();
+  expect((await deleting).json().removed).toBe(true);
+});
+
+test("removed sends release uploads for the normal sweep without removing shared files", async () => {
+  const s = await setup();
+  const exclusive = await upload(s, "exclusive.png");
+  const shared = await upload(s, "shared.png");
+  const send = await sent(s, [news], { attachments: [exclusive, shared] });
+  await sent(s, [news], { attachments: [shared] });
+  expect((await removeSend(s, send.id)).json().removed).toBe(true);
+  const sqlite = openDatabase(s.dir);
+  try {
+    sweepUploads(s.dir, sqlite, 14, Date.now() + 15 * 86400000);
+    expect(
+      sqlite.prepare("SELECT id FROM uploads WHERE id = ?").get(exclusive.id),
+    ).toBeUndefined();
+    expect(
+      sqlite.prepare("SELECT id FROM uploads WHERE id = ?").get(shared.id),
+    ).toBeDefined();
+  } finally {
+    sqlite.close();
+  }
+});
