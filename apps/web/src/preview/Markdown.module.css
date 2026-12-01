@@ -4,7 +4,7 @@
   font-weight: var(--dc-weight-bold);
 }
 .code {
-  padding: 0 var(--dc-chip-pad);
+  padding: var(--dc-code-chip-pad);
   border-radius: var(--dc-tag-radius);
   background: var(--dc-code-bg);
   font-family: var(--font-preview-code);

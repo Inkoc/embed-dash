@@ -331,7 +331,7 @@ A width bar (label, Desktop/Phone presets, mono readout), the preview frame (a s
 
 ### Preview appearance picker
 
-A native select labelled "Discord" (read out as "Discord appearance") with Light, Dark, Darker and Darkest, so it reads like the label it replaced: "Discord [Dark]". It sits at the right of Compose's preview strip and under History's "Message preview" heading, in the app's own field style (`--field`, `--field-line`, `--radius-md`, a 2.75rem target), since it is app chrome, not part of the Discord message. One choice drives every preview, the template miniatures included; the message's colours ease over `--dur-base`, with no other motion.
+A native select labelled "Discord" (read out as "Discord appearance") with Light, Dark, Darker and Darkest, so it reads like the label it replaced: "Discord [Dark]". It sits with the preview it drives: at the right of Compose's preview strip, under History's "Message preview" heading, and right-aligned above the Templates list, over the miniatures. It uses the app's own field style (`--field`, `--field-line`, `--radius-md`, a 2.75rem target), since it is app chrome, not part of the Discord message; its chevron is an icon inset by `--space-3` like the text, not the browser's own. One choice drives every preview, the template miniatures included; the message's colours ease over `--dur-base`, with no other motion.
 
 ### Resize handle
 

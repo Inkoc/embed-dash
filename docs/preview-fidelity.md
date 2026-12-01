@@ -119,6 +119,7 @@ Sizes are CSS pixels at Discord's default zoom and the browser's default font si
 | With a thumbnail, the large image runs under it across the whole embed, starting at the text's left edge, and the footer follows it there | compared |
 | With a thumbnail and no large image, the footer stays in the text column beside the thumbnail | assumed |
 | List items sit 4px apart (18px lines, a new item every 22px) | compared |
+| Inline code is a box padded 0.2em on every side with a 3px radius, at 85% size; inside an embed it sits on the embed's darker code colour with no border | client code (no border in embeds); observed (padding, radius and size, as community renderers copy Discord's markup) |
 | Bold is one fixed weight (700) wherever it sits, so in a title or field name, which are already semibold (600), bold is only a little heavier than the text around it | assumed |
 | Footer text is 12px semibold in the body text colour, not the muted grey of the message time | compared |
 | Up to three inline fields share a row, with or without a thumbnail; each row's fields split the width evenly | client code (rows); assumed (even split) |
@@ -134,7 +135,7 @@ Sizes are CSS pixels at Discord's default zoom and the browser's default font si
 Deliberate, or not covered yet:
 
 - **Font.** Noto Sans stands in for Discord's own typeface. It sets the same text about 10% wider, so line breaks can fall in slightly different places, an embed sized by its text comes out a little wider, and description and field text looks a touch larger. Code uses the system's monospace font.
-- **Links are always underlined.** Discord underlines only on hover. The link colour alone isn't distinct enough from body text to be the only cue, and accessibility comes first.
+- **Links are always underlined.** Discord underlines embed links only on hover by default (`.embedLink:hover { text-decoration: underline }` in the client's stylesheet; an accessibility setting underlines them always). The link colour stands only 1.9:1 (dark) and 2.2:1 (light) off body text, below the 3:1 that colour alone needs, so the preview keeps the underline: accessibility comes first.
 - **Chips in a linked title.** A timestamp, inline code or revealed spoiler in a title with a link uses a lighter tint than elsewhere, so the link-coloured text keeps AA contrast.
 - **Light-theme mention ink** is a little darker than Discord's so it passes AA contrast on the embed, like the light link colour.
 - **Mention names.** With no server context, user, role and channel mentions show Discord's fallback labels ("@unknown-user", "@deleted-role", "#unknown"). The ID is in the chip's tooltip. Readers in the server see the real names.

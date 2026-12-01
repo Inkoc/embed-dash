@@ -166,6 +166,7 @@
   --dc-emoji: 1.375em;
   --dc-emoji-gap: 0.05em;
   --dc-chip-pad: 0.125em;
+  --dc-code-chip-pad: 0.2em; /* inline code is padded on every side, so its box fills the line */
   --dc-code-pad: 0.5em;
   --dc-code-max: 90%;
   --dc-underline-offset: 0.15em;

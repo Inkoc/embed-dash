@@ -400,3 +400,13 @@ test("saving from Compose suggests a name and shows the server's refusal in the 
     "Couldn’t save the template: give it a name of 1 to 100 characters.",
   );
 });
+
+test("the miniatures' Discord appearance can be chosen here too", async () => {
+  serve([rules]);
+  renderTemplates();
+  await screen.findByRole("heading", { name: "Rules" });
+  const picker = screen.getByRole("combobox", { name: "Discord appearance" });
+  fireEvent.change(picker, { target: { value: "light" } });
+  expect(document.documentElement.dataset.preview).toBe("light");
+  expect(picker).toHaveValue("light");
+});

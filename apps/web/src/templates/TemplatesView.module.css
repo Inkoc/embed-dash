@@ -57,6 +57,11 @@
   color: var(--danger);
 }
 
+.listBar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: var(--space-3);
+}
 /* one sheet, one ruled row per template: the small preview, then its name and actions */
 .sheet {
   border: var(--rule-width) solid var(--rule);

@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { appearances, setAppearance, usePreviewAppearance } from "./appearance";
 import styles from "./AppearancePicker.module.css";
 
@@ -20,18 +21,21 @@ export function AppearancePicker() {
       <span>
         Discord <span className="visually-hidden">appearance</span>
       </span>
-      <select
-        value={appearance}
-        onChange={(event) =>
-          setAppearance(event.target.value as typeof appearance)
-        }
-      >
-        {appearances.map((name) => (
-          <option key={name} value={name}>
-            {names[name]}
-          </option>
-        ))}
-      </select>
+      <span className={styles.field}>
+        <select
+          value={appearance}
+          onChange={(event) =>
+            setAppearance(event.target.value as typeof appearance)
+          }
+        >
+          {appearances.map((name) => (
+            <option key={name} value={name}>
+              {names[name]}
+            </option>
+          ))}
+        </select>
+        <ChevronDown aria-hidden="true" />
+      </span>
     </label>
   );
 }
