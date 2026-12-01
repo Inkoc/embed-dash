@@ -523,7 +523,7 @@ test("server shortcuts visibly distinguish servers with the same initials", asyn
     expect(label).not.toHaveClass("visually-hidden");
     expect(label.className).toContain("stripName");
     const button = within(strip).getByRole("button", {
-      name: `${name} , 0 of 1 ticked`,
+      name: `${name}, 0 of 1 ticked`,
     });
     expect(button).not.toHaveAttribute("title");
   }

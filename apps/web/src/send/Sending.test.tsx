@@ -22,6 +22,7 @@ import { DraftProvider, useDraft } from "../compose/draft";
 import { SelectionProvider } from "./selection";
 import { messageKey, SendingProvider } from "./sending";
 import { SendView } from "./SendView";
+import styles from "./SendPanel.module.css";
 
 vi.mock("./sendApi", async (original) => ({
   ...(await original<typeof import("./sendApi")>()),
@@ -1275,8 +1276,8 @@ test.each([
 
 test.each([
   [[], false, "Mentions notify nobody. Silent send is off."],
-  [["People", "Roles"], true, "Pings are on for people, roles. Sent silently."],
-  [["Everyone"], false, "Pings are on for everyone. Silent send is off."],
+  [["People", "Roles"], true, "Pings are on for people, roles."],
+  [["Everyone"], false, "Pings are on for everyone."],
 ] as const)(
   "schedule keeps delivery settings visible for %s",
   async (choices, silent, summary) => {
@@ -1292,7 +1293,22 @@ test.each([
         within(tray()).getByRole("checkbox", { name: /Send silently/ }),
       );
     fireEvent.click(within(tray()).getByRole("button", { name: "Schedule" }));
-    expect(within(tray()).getByText(summary)).toBeVisible();
+    const summaryText = within(tray()).getByText(summary);
+    expect(summaryText).toBeVisible();
+    if (choices.length) {
+      const warning = summaryText.closest("p")!;
+      expect(warning).toHaveClass(styles.warning);
+      expect(warning).toHaveAttribute("role", "status");
+      expect(warning.querySelector('svg[aria-hidden="true"]')).not.toBeNull();
+      expect(
+        within(tray()).getByText(
+          silent ? "Sends silently." : "Silent send is off.",
+        ),
+      ).toBeVisible();
+    } else {
+      expect(summaryText).toHaveClass(styles.hint);
+      expect(summaryText).not.toHaveClass(styles.warning);
+    }
     expect(tray().querySelector("#tray-note")).not.toHaveTextContent(/above/);
     fireEvent.click(
       within(tray()).getByRole("button", { name: "Close schedule picker" }),
