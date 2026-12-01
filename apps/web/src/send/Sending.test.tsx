@@ -1272,3 +1272,35 @@ test.each([
     }
   },
 );
+
+test.each([
+  [[], false, "Mentions notify nobody. Silent send is off."],
+  [["People", "Roles"], true, "Pings are on for people, roles. Sent silently."],
+  [["Everyone"], false, "Pings are on for everyone. Silent send is off."],
+] as const)(
+  "schedule keeps delivery settings visible for %s",
+  async (choices, silent, summary) => {
+    draftWith({ content: "Plan ahead" });
+    renderSend();
+    await tickAll();
+    for (const name of choices)
+      fireEvent.click(
+        within(tray()).getByRole("checkbox", { name: new RegExp(name) }),
+      );
+    if (silent)
+      fireEvent.click(
+        within(tray()).getByRole("checkbox", { name: /Send silently/ }),
+      );
+    fireEvent.click(within(tray()).getByRole("button", { name: "Schedule" }));
+    expect(within(tray()).getByText(summary)).toBeVisible();
+    expect(tray().querySelector("#tray-note")).not.toHaveTextContent(/above/);
+    fireEvent.click(
+      within(tray()).getByRole("button", { name: "Close schedule picker" }),
+    );
+    expect(within(tray()).queryByText(summary)).toBeNull();
+    for (const name of choices)
+      expect(
+        within(tray()).getByRole("checkbox", { name: new RegExp(name) }),
+      ).toBeChecked();
+  },
+);

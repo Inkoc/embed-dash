@@ -207,6 +207,16 @@ test("with no templates, the empty state leads to Compose or saves the composer'
   expect(screen.getByText(/Saved as template/)).toHaveTextContent(
     "Saved as template Raid night.",
   );
+  fireEvent.click(
+    within(row("Raid night")).getByRole("button", { name: "Start a message" }),
+  );
+  const replace = screen.getByRole("dialog", {
+    name: "Replace the message in Compose?",
+  });
+  expect(replace).toHaveTextContent(
+    "Starting from Raid night replaces the message in Compose, and that can’t be undone.",
+  );
+  expect(replace).not.toHaveTextContent(/save it as a template first/);
   const post = calls.find((call) => call.method === "POST")!;
   expect(post.body).toMatchObject({
     name: "Raid night",
@@ -272,6 +282,10 @@ test("starting from a template asks before replacing a message in Compose", asyn
   expect(
     screen.queryByText(/isn’t saved anywhere else/),
   ).not.toBeInTheDocument();
+  expect(dialog).toHaveTextContent(
+    "Starting from Rules replaces the message in Compose, and that can’t be undone.",
+  );
+  expect(dialog).not.toHaveTextContent(/save it as a template first/);
   fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
   expect(screen.queryByTestId("compose")).toBeNull();
 

@@ -99,16 +99,12 @@ export function ServerStrip({
           const { ticked, postable } = counts(guild, selected);
           return (
             <li key={guild.id}>
-              <button
-                type="button"
-                title={guild.name}
-                onClick={() => onJump(guild.id)}
-              >
+              <button type="button" onClick={() => onJump(guild.id)}>
                 <ServerMark guild={guild} size="sm" />
-                <span className={styles.shortName}>{guild.name}</span>{" "}
+                <span className={styles.stripName}>{guild.name}</span>{" "}
                 <b aria-hidden="true">{ticked}</b>
                 <span className="visually-hidden">
-                  {ticked} of {postable} ticked
+                  , {ticked} of {postable} ticked
                 </span>
               </button>
             </li>
