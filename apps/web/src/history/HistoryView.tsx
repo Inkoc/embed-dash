@@ -119,16 +119,8 @@ const subscribeHint = (change: () => void) => {
   return () => query?.removeEventListener?.("change", change);
 };
 
-function RowTime({
-  entry,
-  sort,
-  scheduled,
-}: {
-  entry: HistoryEntry;
-  sort: HistorySort;
-  scheduled: boolean;
-}) {
-  const time = historyTime(entry, sort, scheduled);
+function RowTime({ entry, sort }: { entry: HistoryEntry; sort: HistorySort }) {
+  const time = historyTime(entry, sort);
   return (
     <time dateTime={new Date(time.value).toISOString()}>
       {time.label} {date(time.value)}
@@ -387,30 +379,44 @@ export function HistoryList() {
               ↓ Move to results
             </span>
           </div>
-          <label>
-            Sort by
-            <select
-              value={selectedSort}
-              disabled={params.get("status") === "scheduled"}
-              onChange={(event) => {
-                const next = historySortSchema.parse(event.target.value);
-                setSort(next);
-                try {
-                  localStorage.setItem(historySortStorageKey, next);
-                } catch {
-                  // Storage may be unavailable; sorting still works for this visit.
+          <div className={styles.sort}>
+            <label>
+              Sort by
+              <select
+                value={
+                  params.get("status") === "scheduled"
+                    ? "soonest-first"
+                    : selectedSort
                 }
-                change("sort", next);
-              }}
-            >
-              <option value="last-edited">Last edited</option>
-              <option value="newest-sent">Newest sent</option>
-              <option value="oldest-sent">Oldest sent</option>
-            </select>
+                aria-describedby={
+                  params.get("status") === "scheduled"
+                    ? "history-sort-hint"
+                    : undefined
+                }
+                disabled={params.get("status") === "scheduled"}
+                onChange={(event) => {
+                  const next = historySortSchema.parse(event.target.value);
+                  setSort(next);
+                  try {
+                    localStorage.setItem(historySortStorageKey, next);
+                  } catch {
+                    // Storage may be unavailable; sorting still works for this visit.
+                  }
+                  change("sort", next);
+                }}
+              >
+                {params.get("status") === "scheduled" && (
+                  <option value="soonest-first">Soonest first</option>
+                )}
+                <option value="last-edited">Last edited</option>
+                <option value="newest-sent">Newest sent</option>
+                <option value="oldest-sent">Oldest sent</option>
+              </select>
+            </label>
             {params.get("status") === "scheduled" && (
-              <span>Scheduled sends are soonest first.</span>
+              <p id="history-sort-hint">Scheduled sends are soonest first.</p>
             )}
-          </label>
+          </div>
           <button
             type="button"
             className={styles.filterToggle}
@@ -631,12 +637,6 @@ export function HistoryList() {
                             {entry.publishFailureCount} not published
                           </span>
                         )}
-                        {selectedSort !== "last-edited" &&
-                          entry.lastEditedAt && (
-                            <span className={styles.names}>
-                              Last edited {date(entry.lastEditedAt)}
-                            </span>
-                          )}
                         {entry.updateFailureCount > 0 &&
                           entry.updateFailures.length === 0 && (
                             <span className={styles.updateNotice}>
@@ -647,11 +647,7 @@ export function HistoryList() {
                             </span>
                           )}
                       </strong>
-                      <RowTime
-                        entry={entry}
-                        sort={selectedSort}
-                        scheduled={params.get("status") === "scheduled"}
-                      />
+                      <RowTime entry={entry} sort={selectedSort} />
                       <span>
                         {entry.channelCount}{" "}
                         {entry.channelCount === 1 ? "channel" : "channels"}

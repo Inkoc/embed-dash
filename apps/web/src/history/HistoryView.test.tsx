@@ -430,6 +430,7 @@ test("Scheduled filter requests scheduled entries and shows their due time", asy
   );
   vi.stubGlobal("fetch", fetcher);
   show();
+  expect(await screen.findByText(/^Due /)).toBeVisible();
   fireEvent.change(screen.getByLabelText("Status"), {
     target: { value: "scheduled" },
   });
@@ -670,6 +671,7 @@ test("sort selector resets paging, requests server ordering and persists across 
     ),
   );
   expect(screen.getByText(`Sent ${date(1000)}`)).toBeVisible();
+  expect(screen.queryByText(/^Last edited /)).toBeNull();
   expect(localStorage.getItem(historySortStorageKey)).toBe("oldest-sent");
   cleanup();
   show();
@@ -688,13 +690,16 @@ test("sort selector resets paging, requests server ordering and persists across 
   );
 });
 
-test("invalid stored sort falls back to Last edited and scheduled order stays explicit", () => {
+test("scheduled sort has a separate description and an explicit soonest-first value", () => {
   localStorage.setItem(historySortStorageKey, "invalid");
   vi.stubGlobal("fetch", () => new Promise(() => {}));
   show("/history?status=scheduled");
   expect(screen.getByRole("combobox", { name: /Sort by/ })).toHaveValue(
-    "last-edited",
+    "soonest-first",
   );
+  expect(
+    screen.getByRole("combobox", { name: "Sort by" }),
+  ).toHaveAccessibleDescription("Scheduled sends are soonest first.");
   expect(screen.getByRole("combobox", { name: /Sort by/ })).toBeDisabled();
   expect(screen.getByText("Scheduled sends are soonest first.")).toBeVisible();
 });

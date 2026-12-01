@@ -443,3 +443,13 @@
     display: none;
   }
 }
+
+.sort {
+  align-self: start;
+  display: grid;
+  gap: var(--space-2);
+}
+.sort p {
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+}

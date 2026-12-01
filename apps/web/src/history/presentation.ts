@@ -89,13 +89,9 @@ export function storedHistorySort(): HistorySort {
   }
 }
 
-export function historyTime(
-  entry: HistoryEntry,
-  sort: HistorySort,
-  scheduled: boolean,
-) {
+export function historyTime(entry: HistoryEntry, sort: HistorySort) {
   if (
-    scheduled &&
+    entry.status === "scheduled" &&
     entry.scheduledAt !== null &&
     entry.scheduledAt !== undefined
   )
