@@ -69,7 +69,7 @@ test("deletion starts checked, names scope and skipped copies, and supports Hist
   });
   expect(checkbox).toBeChecked();
   await user.click(checkbox);
-  await user.click(screen.getByRole("button", { name: "Delete send" }));
+  await user.click(screen.getByRole("button", { name: "Remove from History" }));
   await waitFor(() =>
     expect(fetcher).toHaveBeenCalledWith(
       expect.anything(),
@@ -78,7 +78,11 @@ test("deletion starts checked, names scope and skipped copies, and supports Hist
       }),
     ),
   );
-  await user.click(await screen.findByRole("button", { name: "Done" }));
+  const done = await screen.findByRole("button", { name: "Done" });
+  expect(screen.getByRole("button")).toBe(done);
+  expect(done.className).toContain("primary");
+  expect(screen.getByRole("heading", { name: "Send removed" })).toHaveFocus();
+  await user.click(done);
   expect(removed).toHaveBeenCalled();
 });
 
@@ -116,14 +120,16 @@ test("a per-copy failure offers retry or History-only removal", async () => {
     />,
   );
   await user.click(screen.getByRole("button", { name: "Delete send" }));
-  expect(
-    await screen.findByText(/Failed — The bot lacks permission/),
-  ).toBeVisible();
+  expect(await screen.findByText(/The bot lacks permission/)).toBeVisible();
   expect(changed).toHaveBeenCalled();
+  expect(
+    screen.getByRole("heading", { name: "Some copies weren’t deleted" }),
+  ).toHaveFocus();
+
   await user.click(
     screen.getByRole("checkbox", { name: "Also delete from Discord" }),
   );
-  await user.click(screen.getByRole("button", { name: "Retry deletion" }));
+  await user.click(screen.getByRole("button", { name: "Remove from History" }));
   await screen.findByRole("button", { name: "Done" });
   expect(fetcher).toHaveBeenLastCalledWith(
     expect.anything(),
@@ -131,4 +137,60 @@ test("a per-copy failure offers retry or History-only removal", async () => {
       body: JSON.stringify({ alsoDeleteFromDiscord: false }),
     }),
   );
+});
+
+test("a cancelled schedule offers History-only removal", async () => {
+  const fetcher = vi.fn().mockResolvedValue({
+    ok: true,
+    json: async () => ({ removed: true, results: [] }),
+  });
+  vi.stubGlobal("fetch", fetcher);
+  render(
+    <DeleteSendDialog
+      send={{ ...send, status: "cancelled" }}
+      csrfToken="csrf"
+      onClose={() => {}}
+      onChanged={() => {}}
+      onRemoved={() => {}}
+    />,
+  );
+  expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  await userEvent.click(
+    screen.getByRole("button", { name: "Remove from History" }),
+  );
+  expect(fetcher).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({
+      body: JSON.stringify({ alsoDeleteFromDiscord: false }),
+    }),
+  );
+});
+
+test("focus returns to the dialog heading after a pending request fails", async () => {
+  let reject!: (error: Error) => void;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockImplementation(
+      () =>
+        new Promise((_resolve, fail) => {
+          reject = fail;
+        }),
+    ),
+  );
+  render(
+    <DeleteSendDialog
+      send={send}
+      csrfToken="csrf"
+      onClose={() => {}}
+      onChanged={() => {}}
+      onRemoved={() => {}}
+    />,
+  );
+  await userEvent.click(screen.getByRole("button", { name: "Delete send" }));
+  expect(screen.getByRole("button", { name: "Deleting…" })).toBeDisabled();
+  reject(new Error("Offline"));
+  await screen.findByRole("alert");
+  expect(
+    screen.getByRole("heading", { name: "Delete this send?" }),
+  ).toHaveFocus();
 });

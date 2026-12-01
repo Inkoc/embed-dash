@@ -3273,3 +3273,51 @@ test("removed sends release uploads for the normal sweep without removing shared
     sqlite.close();
   }
 });
+
+test("a cancelled schedule can be removed from History without contacting Discord", async () => {
+  const s = await setup();
+  const id = randomUUID();
+  await s.app.inject({
+    method: "POST",
+    url: "/api/sends",
+    headers: s.headers,
+    payload: {
+      id,
+      payload: payload(),
+      channelIds: [news],
+      scheduledAt: new Date(Date.now() + 3600000).toISOString(),
+    },
+  });
+  expect(
+    (
+      await s.app.inject({
+        method: "DELETE",
+        url: `/api/sends/${id}`,
+        headers: s.headers,
+      })
+    ).statusCode,
+  ).toBe(204);
+  expect((await removeSend(s, id, false)).json()).toEqual({
+    removed: true,
+    results: [],
+  });
+  expect((await read(s, id)).statusCode).toBe(404);
+  expect(s.fake.messages).toHaveLength(0);
+});
+
+test("a missing forum thread counts as an already deleted copy", async () => {
+  const s = await setup();
+  const forum = fakeGuilds
+    .flatMap((g) => g.channels)
+    .find((c) => c.type === 15)!;
+  const send = await sent(s, [forum.id], {
+    forumTitle: "Maintenance",
+    forumTags: { [forum.id]: ["123456789012345679"] },
+  });
+  expect(send.targets[0].messageId).toBeTruthy();
+  s.fake.failDelete(send.targets[0].messageId, { status: 404, code: 10003 });
+  expect((await removeSend(s, send.id)).json()).toMatchObject({
+    removed: true,
+    results: [{ status: "already-deleted" }],
+  });
+});

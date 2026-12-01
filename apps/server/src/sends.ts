@@ -1254,7 +1254,14 @@ export async function registerSends(
         .code(404)
         .send(sendError("NOT_FOUND", "That send doesn’t exist."));
     const copies = copiesFor(id);
-    if (locked(current) || copies.some((t) => t.publishStatus === "publishing"))
+    const cancelledHistoryOnly =
+      current.status === "cancelled" &&
+      !body.data.alsoDeleteFromDiscord &&
+      !deleting.has(id);
+    if (
+      (!cancelledHistoryOnly && locked(current)) ||
+      copies.some((t) => t.publishStatus === "publishing")
+    )
       return reply
         .code(409)
         .send(
@@ -1285,7 +1292,11 @@ export async function registerSends(
             );
           } catch (error) {
             const details = safeErrorDetails(error);
-            if (details.status === 404 && details.discordCode === 10008)
+            if (
+              details.status === 404 &&
+              (details.discordCode === 10008 ||
+                (copy.channelKind === "forum" && details.discordCode === 10003))
+            )
               status = "already-deleted";
             else {
               const reason =

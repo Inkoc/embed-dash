@@ -1,6 +1,3 @@
-import { mkdirSync } from "node:fs";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import { expect, test } from "@playwright/test";
 
 test("delete a sent message through the History confirmation", async ({
@@ -50,8 +47,6 @@ test("delete a sent message through the History confirmation", async ({
   await page.keyboard.press("Escape");
   await expect(trigger).toBeFocused();
   await trigger.click();
-  const artifacts = join(homedir(), "forge-artifacts/embed-dash/issue-75");
-  mkdirSync(artifacts, { recursive: true });
   for (const width of [1280, 360]) {
     await page.setViewportSize({ width, height: 900 });
     await expect
@@ -59,7 +54,6 @@ test("delete a sent message through the History confirmation", async ({
         page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
       )
       .toBe(true);
-    await page.screenshot({ path: join(artifacts, `dialog-${width}.png`) });
   }
   await page.keyboard.press("Tab");
   await expect(
@@ -68,9 +62,17 @@ test("delete a sent message through the History confirmation", async ({
   await page.keyboard.press("Enter");
   const result = page.getByRole("dialog", { name: "Send removed" });
   await expect(result.getByText("#news: Deleted")).toBeVisible();
+  await expect(
+    result.getByRole("heading", { name: "Send removed" }),
+  ).toBeFocused();
+  await expect(result.getByRole("button")).toHaveCount(1);
   for (const width of [1280, 360]) {
     await page.setViewportSize({ width, height: 900 });
-    await page.screenshot({ path: join(artifacts, `results-${width}.png`) });
+    await expect
+      .poll(() =>
+        page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+      )
+      .toBe(true);
   }
   await result.getByRole("button", { name: "Done" }).click();
   await expect(

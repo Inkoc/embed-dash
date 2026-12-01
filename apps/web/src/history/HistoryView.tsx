@@ -800,20 +800,20 @@ function Detail({ id, theme }: { id: string; theme: Theme }) {
             >
               Edit
             </button>
-            {query.data.status !== "scheduled" &&
-              query.data.status !== "cancelled" && (
-                <button
-                  ref={deleteTrigger}
-                  aria-haspopup="dialog"
-                  disabled={
-                    query.data.status === "sending" ||
-                    query.data.edit?.status === "sending"
-                  }
-                  onClick={() => setDeleting(true)}
-                >
-                  Delete
-                </button>
-              )}
+            {query.data.status !== "scheduled" && (
+              <button
+                className={styles.delete}
+                ref={deleteTrigger}
+                aria-haspopup="dialog"
+                disabled={
+                  query.data.status === "sending" ||
+                  query.data.edit?.status === "sending"
+                }
+                onClick={() => setDeleting(true)}
+              >
+                Delete
+              </button>
+            )}
             {deleting && (
               <DeleteSendDialog
                 send={query.data}

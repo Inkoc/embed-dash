@@ -116,7 +116,7 @@ Environment variables, documented in `.env.example`; secrets as files under `/ru
 It returns `{ removed, results }`; each result identifies a target and channel,
 with `deleted`, `already-deleted`, `skipped` (no message ID), or `failed` and a
 safe reason. With Discord deletion enabled, every identified copy is attempted;
-Discord 404/10008 is already deleted. Forum copies use the stored thread/message
+Discord 404/10008 is already deleted; forum copies also accept 404/10003 when the thread is gone. Forum copies use the stored thread/message
 ID as the channel. Any failure keeps the send for retry or History-only removal.
 Confirmed deletions retain the existing `MESSAGE_DELETED` marker so edits cannot
 update them. Removing History cascades its targets and edit runs; its uploads
@@ -129,4 +129,4 @@ publication retries respect that exclusion. The claim is released after the
 request; interrupted requests can safely be retried because missing messages
 count as success. No schema migration is required. `DELETE /api/sends/:id`
 continues to cancel waiting schedules; waiting schedules cannot use the removal
-endpoint. Deleting the bot's own messages requires no Manage Messages permission.
+endpoint. Cancelled schedules can be removed from History with Discord deletion disabled. Deleting the bot's own messages requires no Manage Messages permission.
