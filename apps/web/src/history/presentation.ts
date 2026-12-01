@@ -1,4 +1,9 @@
-import type { HistoryDestination } from "@embed-dash/shared";
+import {
+  historySortSchema,
+  type HistorySort,
+  type HistoryEntry,
+  type HistoryDestination,
+} from "@embed-dash/shared";
 
 export const localZone = () =>
   new Intl.DateTimeFormat(undefined, { timeZoneName: "short" })
@@ -71,4 +76,37 @@ export function failureSummary(names: readonly string[]) {
     names.slice(0, 3).join(", ") +
     (names.length > 3 ? ` · +${names.length - 3} more` : "")
   );
+}
+
+export const historySortStorageKey = "embed-dash:history-sort";
+export function storedHistorySort(): HistorySort {
+  try {
+    return historySortSchema
+      .catch("last-edited")
+      .parse(localStorage.getItem(historySortStorageKey));
+  } catch {
+    return "last-edited";
+  }
+}
+
+export function historyTime(
+  entry: HistoryEntry,
+  sort: HistorySort,
+  scheduled: boolean,
+) {
+  if (
+    scheduled &&
+    entry.scheduledAt !== null &&
+    entry.scheduledAt !== undefined
+  )
+    return { label: "Due", value: entry.scheduledAt };
+  if (sort === "last-edited" && entry.lastEditedAt !== null)
+    return { label: "Edited", value: entry.lastEditedAt };
+  return {
+    label:
+      entry.status === "done" || entry.status === "partial"
+        ? "Sent"
+        : "Created",
+    value: entry.createdAt,
+  };
 }

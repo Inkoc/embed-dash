@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { date } from "./presentation";
+import { date, historySortStorageKey } from "./presentation";
 import "@testing-library/jest-dom/vitest";
 import userEvent from "@testing-library/user-event";
 import {
@@ -18,6 +18,7 @@ import type { HistoryDetail } from "@embed-dash/shared";
 import HistoryView, { HistoryList } from "./HistoryView";
 afterEach(() => {
   cleanup();
+  localStorage.clear();
   vi.unstubAllGlobals();
 });
 function show(path = "/history") {
@@ -644,3 +645,56 @@ test.each([false, true])(
       expect(search).toHaveAttribute("aria-describedby", "history-search-hint");
   },
 );
+
+test("sort selector resets paging, requests server ordering and persists across visits", async () => {
+  const user = userEvent.setup();
+  const fetcher = vi.fn<(url: string) => Promise<Response>>(async () =>
+    Response.json({
+      entries: [
+        { ...row("entry", "Bulletin"), createdAt: 1000, lastEditedAt: 2000 },
+      ],
+      hasMore: false,
+      destinations: [],
+    }),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  show("/history?page=2&q=bulletin");
+  await screen.findByRole("link", { name: /Bulletin/ });
+  const select = screen.getByRole("combobox", { name: "Sort by" });
+  expect(select).toHaveValue("last-edited");
+  expect(screen.getByText(`Edited ${date(2000)}`)).toBeVisible();
+  await user.selectOptions(select, "oldest-sent");
+  await waitFor(() =>
+    expect(fetcher.mock.calls.at(-1)?.[0]).toBe(
+      "/api/sends?q=bulletin&sort=oldest-sent",
+    ),
+  );
+  expect(screen.getByText(`Sent ${date(1000)}`)).toBeVisible();
+  expect(localStorage.getItem(historySortStorageKey)).toBe("oldest-sent");
+  cleanup();
+  show();
+  expect(screen.getByRole("combobox", { name: "Sort by" })).toHaveValue(
+    "oldest-sent",
+  );
+  await waitFor(() =>
+    expect(fetcher.mock.calls.at(-1)?.[0]).toBe("/api/sends?sort=oldest-sent"),
+  );
+  await user.selectOptions(
+    screen.getByRole("combobox", { name: "Sort by" }),
+    "newest-sent",
+  );
+  await waitFor(() =>
+    expect(fetcher.mock.calls.at(-1)?.[0]).toBe("/api/sends?sort=newest-sent"),
+  );
+});
+
+test("invalid stored sort falls back to Last edited and scheduled order stays explicit", () => {
+  localStorage.setItem(historySortStorageKey, "invalid");
+  vi.stubGlobal("fetch", () => new Promise(() => {}));
+  show("/history?status=scheduled");
+  expect(screen.getByRole("combobox", { name: /Sort by/ })).toHaveValue(
+    "last-edited",
+  );
+  expect(screen.getByRole("combobox", { name: /Sort by/ })).toBeDisabled();
+  expect(screen.getByText("Scheduled sends are soonest first.")).toBeVisible();
+});

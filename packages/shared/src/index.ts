@@ -882,9 +882,17 @@ export const messageLink = (target: {
 }) =>
   `https://discord.com/channels/${target.guildId}/${target.channelId}/${target.messageId}`;
 
+export const historySortSchema = z.enum([
+  "last-edited",
+  "newest-sent",
+  "oldest-sent",
+]);
+export type HistorySort = z.infer<typeof historySortSchema>;
+
 /** History bounds are exact instants; the upper bound is exclusive. */
 export const historyQuerySchema = z
   .object({
+    sort: historySortSchema.default("last-edited"),
     q: z.string().trim().max(500).default(""),
     guildId: z.string().min(1).max(100).optional(),
     channelId: z.string().min(1).max(100).optional(),
@@ -987,6 +995,8 @@ export {
   exportMessageJson,
   type JsonImportResult,
 } from "./messageJson.js";
+
+export type HistoryEntry = z.infer<typeof historyEntrySchema>;
 
 export type HistoryDestination = z.infer<
   typeof historyEntrySchema
