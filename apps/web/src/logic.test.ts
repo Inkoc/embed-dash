@@ -17,15 +17,11 @@ const field = (name: string, inline: boolean, value = "v") => ({
 const layout = (rows: ReturnType<typeof fieldRows>) =>
   rows.map((row) => row.map((p) => `${p.field.name}:${p.start}-${p.end}`));
 
-test("inline fields share rows of three, or two beside a thumbnail", () => {
+test("inline fields share rows of three, thumbnail or not", () => {
   const fields = ["a", "b", "c", "d"].map((name) => field(name, true));
-  expect(layout(fieldRows(fields, false))).toEqual([
+  expect(layout(fieldRows(fields))).toEqual([
     ["a:1-5", "b:5-9", "c:9-13"],
     ["d:1-13"],
-  ]);
-  expect(layout(fieldRows(fields, true))).toEqual([
-    ["a:1-7", "b:7-13"],
-    ["c:1-7", "d:7-13"],
   ]);
 });
 
@@ -37,7 +33,7 @@ test("a full-width field breaks the row, and incomplete fields are left out", ()
     field("empty", true, " "),
     field(" ", true),
   ];
-  expect(layout(fieldRows(fields, false))).toEqual([
+  expect(layout(fieldRows(fields))).toEqual([
     ["a:1-13"],
     ["wide:1-13"],
     ["b:1-13"],

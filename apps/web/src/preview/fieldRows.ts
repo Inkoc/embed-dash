@@ -8,15 +8,12 @@ export interface PlacedField {
 }
 
 /**
- * Discord places up to three inline fields side by side, or two when a
- * thumbnail takes the right edge; a full-width field always starts a new row.
+ * Discord places up to three inline fields side by side, with or without a
+ * thumbnail beside them; a full-width field always starts a new row.
  * Fields without a name or value are skipped, as Discord would reject them.
  */
-export function fieldRows(
-  fields: readonly EmbedField[],
-  hasThumbnail: boolean,
-): PlacedField[][] {
-  const perRow = hasThumbnail ? 2 : 3;
+export function fieldRows(fields: readonly EmbedField[]): PlacedField[][] {
+  const perRow = 3;
   const rows: PlacedField[][] = [];
   let run: EmbedField[] = [];
   const flush = () => {

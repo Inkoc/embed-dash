@@ -23,6 +23,7 @@ beforeEach(() => {
   mediaListeners.length = 0;
   localStorage.clear();
   delete document.documentElement.dataset.theme;
+  delete document.documentElement.dataset.preview;
   vi.stubGlobal("matchMedia", (query: string) => ({
     matches: query.includes("dark") ? systemDark : false,
     addEventListener: (_: string, listener: (typeof mediaListeners)[0]) =>
@@ -175,16 +176,47 @@ test("the theme follows the system until the operator chooses", () => {
   const toggle = screen.getByRole("switch", { name: "Dark theme" });
   expect(html.dataset.theme).toBe("dark");
   expect(toggle.getAttribute("aria-checked")).toBe("true");
-  expect(screen.getByText("Discord dark")).toBeTruthy();
   act(() => mediaListeners.forEach((listener) => listener({ matches: false })));
   expect(html.dataset.theme).toBe("light");
   fireEvent.click(toggle);
   expect(html.dataset.theme).toBe("dark");
-  expect(screen.getByText("Discord dark")).toBeTruthy();
   act(() => mediaListeners.forEach((listener) => listener({ matches: false })));
   expect(html.dataset.theme).toBe("dark");
   act(() => vi.advanceTimersByTime(1000));
   expect(html.classList.contains("theme-fade")).toBe(false);
+});
+
+test("the preview keeps its own Discord appearance whatever the app theme", () => {
+  vi.useFakeTimers();
+  stubBot();
+  const { unmount } = renderApp();
+  const html = document.documentElement;
+  const picker = screen.getByRole<HTMLSelectElement>("combobox", {
+    name: "Discord appearance",
+  });
+  // Discord's dark chat by default, even in the light app theme.
+  expect(html.dataset.theme).toBe("light");
+  expect(picker.value).toBe("dark");
+  expect(html.dataset.preview).toBe("dark");
+
+  fireEvent.change(picker, { target: { value: "darkest" } });
+  expect(html.dataset.preview).toBe("darkest");
+  fireEvent.click(screen.getByRole("switch", { name: "Dark theme" }));
+  fireEvent.click(screen.getByRole("switch", { name: "Dark theme" }));
+  expect(html.dataset.preview).toBe("darkest");
+  expect(picker.value).toBe("darkest");
+  act(() => vi.advanceTimersByTime(1000));
+
+  // Kept for the next visit in this browser.
+  unmount();
+  delete html.dataset.preview;
+  renderApp();
+  expect(
+    screen.getByRole<HTMLSelectElement>("combobox", {
+      name: "Discord appearance",
+    }).value,
+  ).toBe("darkest");
+  expect(html.dataset.preview).toBe("darkest");
 });
 
 test("reduced motion swaps the theme without a wipe", () => {

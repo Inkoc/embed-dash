@@ -170,7 +170,7 @@ These are the direction. If later work drops them, the app becomes a generic adm
 3. **Quiet counts.** A field's character count appears only while the field has focus, or permanently once its text passes 90% of the limit (amber), and turns red over the limit. Counts never clutter idle fields.
 4. **Printed key caps.** Shortcuts are shown as key caps beside their controls (Ctrl/⌘ ↵ on the forward action, Esc on the way back, ? on Shortcuts). A cap visibly presses when its shortcut fires.
 5. **The sliding thumb.** Segmented controls (views, Edit/Preview, width presets) have one thumb that slides to the active item.
-6. **The faithful preview.** A Discord message in Discord's own colours and metrics, switching between Discord's dark and light chat with the app theme and labelled "Discord dark" or "Discord light". Resizable by a ruled handle, with Desktop and Phone width presets and a mono width readout.
+6. **The faithful preview.** A Discord message in Discord's own colours and metrics, drawn in the Discord appearance chosen beside it (dark by default, or light, darker, darkest), never in the app theme, and labelled by that choice ("Discord [Dark]"). Resizable by a ruled handle, with Desktop and Phone width presets and a mono width readout.
 7. **Call numbers** (Send). Snowflake IDs in mono with the shared prefix in secondary ink and the last six digits bold, so the part that tells two `#news` channels apart is read first.
 8. **Drawer label holders** (Send). A server without an icon is shown by a framed tag carrying its initials, with a rivet either side, like the brass holder on a catalogue drawer.
 9. **The deep-ink tray** (Send). The selection as slips in a deep-ink panel with a large rolling count; ticked entries fly into it; each slip carries its own send result and retry.
@@ -202,9 +202,18 @@ A cool, nearly neutral desk with a single committed teal; status colours appear 
 - **Access warning** (`--access-warning`): amber ink with a triangle icon on the ruled header notice for open instances. On phones it folds to its first line ("No login required.") with a **Details** toggle for the rest, so it doesn't squeeze the editing area. It stays visible with the header; composer sticky offsets include its measured height.
 - **Mark** (`--mark`): search-hit highlight in the catalogue.
 
-### Discord preview (fixed, not themable)
+### Discord preview (its own appearance, not the app theme)
 
-`--dc-*` tokens reproduce Discord's chat: dark `#313338` / embed `#2b2d31`, light `#ffffff` / embed `#f2f3f5`, text, header, muted and link colours, and the blurple "APP" tag. In light the link is darkened to `#0063d3` so it passes AA on the embed, and the mention ink likewise to `#4752c4`. The message markup (code, quotes, headings, subtext, lists, mention and timestamp chips, spoilers) has its own `--dc-*` colours and metrics, and code uses Discord's system monospace stack (`--font-preview-code`); nothing is bundled for it. In a linked title, chips (timestamp, code, revealed spoiler) take the lighter `--dc-link-tint` so link-coloured text keeps AA contrast. Links in the preview are always underlined, not only on hover as in Discord, so colour is never the only cue. `docs/preview-fidelity.md` lists what each part of a message renders and every known difference from Discord.
+`--dc-*` tokens reproduce Discord's chat. Their colours come in four appearances keyed to `data-preview` on the root (applied before first paint by `index.html`, like the theme, and kept per browser under `embed-dash:preview-appearance`); the app theme never changes them, because the members who read a message see it in their own Discord appearance, not in this app's:
+
+| Appearance     | `--dc-bg` / `--dc-embed` | Source                                                |
+| -------------- | ------------------------ | ----------------------------------------------------- |
+| Dark (default) | `#313338` / `#2b2d31`    | Discord's dark chat                                   |
+| Light          | `#ffffff` / `#f2f3f5`    | Discord's light chat                                  |
+| Darker         | `#1a1a1e` / `#242429`    | our approximation of Discord's deeper dark appearance |
+| Darkest        | `#070709` / `#141417`    | our approximation of Discord's near-black appearance  |
+
+Darker and darkest reuse the dark set's text, link and mention inks, which only gain contrast on the deeper greys; code blocks, placeholders, quotes and spoilers step down with the chat. `--dc-scheme` sets the preview's `color-scheme` so its scrollbars match. Each appearance also carries text, header, muted and link colours, and all share the blurple "APP" tag. In light the link is darkened to `#0063d3` so it passes AA on the embed, and the mention ink likewise to `#4752c4`. The message markup (code, quotes, headings, subtext, lists, mention and timestamp chips, spoilers) has its own `--dc-*` colours and metrics, and code uses Discord's system monospace stack (`--font-preview-code`); nothing is bundled for it. In a linked title, chips (timestamp, code, revealed spoiler) take the lighter `--dc-link-tint` so link-coloured text keeps AA contrast. Links in the preview are always underlined, not only on hover as in Discord, so colour is never the only cue. `docs/preview-fidelity.md` lists what each part of a message renders and every known difference from Discord.
 
 ### Sample content
 
@@ -215,7 +224,7 @@ The example draft ("Start from an example") carries its own side colour (`#e8a33
 **The One Accent Rule.** Teal is the only accent. Red and amber are signals, not decoration.
 **The Coloured Text Rule.** Text on a coloured surface uses that surface's own ink token (`--on-accent`, `--tray-soft`), never a grey.
 
-All text pairs reach 4.5:1 and all control borders and focus rings 3:1 in both themes (lowest: Discord dark muted text 4.5:1, light input border on the desk 3.5:1).
+All text pairs reach 4.5:1 and all control borders and focus rings 3:1 in both themes and every preview appearance (lowest: Discord dark muted text 4.5:1, light input border on the desk 3.5:1).
 
 ## Typography
 
@@ -318,7 +327,11 @@ Every Discord rule lives in `validateMessage` in `packages/shared`. A control sh
 
 ### Preview column
 
-A width bar (label, Desktop/Phone presets, mono readout), the preview frame (a strip with "Live preview" and "Discord dark/light", then the Discord message), and a next-step card ("Looks right? Pick where it goes next." with **Choose channels**). Squeezed below `--preview-min` (only a root font size the em breakpoints can't see does that), the presets drop their icons and Choose channels its key cap, so nothing scrolls the page sideways.
+A width bar (label, Desktop/Phone presets, mono readout), the preview frame (a strip with "Live preview" and the appearance picker, then the Discord message), and a next-step card ("Looks right? Pick where it goes next." with **Choose channels**). Squeezed below `--preview-min` (only a root font size the em breakpoints can't see does that), the presets drop their icons and Choose channels its key cap, so nothing scrolls the page sideways.
+
+### Preview appearance picker
+
+A native select labelled "Discord" (read out as "Discord appearance") with Light, Dark, Darker and Darkest, so it reads like the label it replaced: "Discord [Dark]". It sits at the right of Compose's preview strip and under History's "Message preview" heading, in the app's own field style (`--field`, `--field-line`, `--radius-md`, a 2.75rem target), since it is app chrome, not part of the Discord message. One choice drives every preview, the template miniatures included; the message's colours ease over `--dur-base`, with no other motion.
 
 ### Resize handle
 

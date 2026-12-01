@@ -1,7 +1,7 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { ImageOff } from "lucide-react";
 import { isAcceptedLink, type AttachmentDraft } from "@embed-dash/shared";
-import { keptInDiscord, previewSource } from "./media";
+import { fitMedia, keptInDiscord, mediaBox, previewSource } from "./media";
 import styles from "./DiscordPreview.module.css";
 
 type Kind = "image" | "thumbnail" | "authorIcon" | "footerIcon";
@@ -31,23 +31,40 @@ export const mediaSource = (
     ? previewSource(url.trim(), attachments)
     : null;
 
+/** A picture's size once loaded, for the link it was loaded from. */
+interface Loaded {
+  src: string;
+  width: number;
+  height: number;
+}
+
 /**
  * Every picture in an embed. A link that doesn't load shows a placeholder in
  * its place, the way Discord marks a broken image, so the layout stays true.
+ * The large image and the thumbnail are drawn at the size Discord fits them
+ * to; `onFit` hears the large image's, which can set the embed's width.
  */
 export function Media({
   url,
   kind,
   attachments,
+  onFit,
 }: {
   url: string;
   kind: Kind;
   attachments: readonly AttachmentDraft[];
+  onFit?: (fitted: Loaded) => void;
 }) {
   const [failed, setFailed] = useState("");
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
   const src = mediaSource(url, attachments);
   if (src === null) return null;
   const [width, height] = sizes[kind];
+  const box = kind === "image" || kind === "thumbnail" ? mediaBox[kind] : null;
+  const fitted =
+    box && loaded?.src === src
+      ? fitMedia(loaded.width, loaded.height, box)
+      : null;
   const label = labels[kind];
   if (!src || failed === src) {
     // Not a failure: the file is in Discord, and the edit keeps it.
@@ -74,7 +91,31 @@ export function Media({
       width={width}
       height={height}
       loading={kind === "image" ? "lazy" : undefined}
+      style={fitted ? fittedStyle(kind, fitted) : undefined}
+      onLoad={(event) => {
+        const { naturalWidth, naturalHeight } = event.currentTarget;
+        // A picture with no size of its own (some SVGs) keeps the default box.
+        if (!box || !naturalWidth || !naturalHeight) return;
+        setLoaded({ src, width: naturalWidth, height: naturalHeight });
+        if (onFit)
+          onFit({ src, ...fitMedia(naturalWidth, naturalHeight, box) });
+      }}
       onError={() => setFailed(src)}
     />
   );
 }
+
+/*
+ * The large image fills the embed up to its fitted width, so it still shrinks
+ * in a narrow chat; the thumbnail is drawn at exactly its fitted size.
+ */
+const fittedStyle = (
+  kind: Kind,
+  { width, height }: { width: number; height: number },
+): CSSProperties =>
+  kind === "image"
+    ? ({
+        "--image-fit": `${width}px`,
+        aspectRatio: `${width} / ${height}`,
+      } as CSSProperties)
+    : { width, height };

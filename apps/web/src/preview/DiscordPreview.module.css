@@ -5,6 +5,7 @@
   padding: var(--space-4) var(--space-4) var(--space-5) 0;
   background: var(--dc-bg);
   color: var(--dc-text-color);
+  color-scheme: var(--dc-scheme);
   font-family: var(--font-preview);
   font-size: var(--dc-text);
   line-height: var(--dc-leading);
@@ -82,7 +83,11 @@
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
-/* Like Discord's, an embed is as wide as its content needs, up to its cap. */
+/*
+ * Like Discord's, an embed is as wide as its content needs, up to its cap. A
+ * large image shown 300px wide or more lowers the cap to the image plus the
+ * bar and padding, so text wraps at the image's edge rather than past it.
+ */
 .embed {
   display: grid;
   grid-template-columns: var(--dc-bar) minmax(0, 1fr);
@@ -92,6 +97,9 @@
   border-radius: var(--dc-radius);
   background: var(--dc-embed);
   overflow: hidden;
+}
+.embed[data-image-width] {
+  max-width: min(calc(var(--embed-image) + var(--embed-inset)), 100%);
 }
 .bar {
   background: var(--embed-color, var(--dc-placeholder));
@@ -182,17 +190,19 @@
 .grid:has(> .image) > .footer {
   grid-column: 1 / -1;
 }
+/*
+ * Drawn the way Discord draws it: across the embed, up to the size it is
+ * fitted to (--image-fit, set once it loads), and smaller in a narrow chat.
+ * A fixed cap rather than a percentage keeps a large picture's own width from
+ * stretching the embed.
+ */
 .image {
-  /*
-   * The room inside the embed, from the message body: a percentage cap would
-   * let a large picture's natural width stretch the embed to its own cap.
-   */
-  --image-room: calc(100cqi - var(--embed-inset));
   display: block;
-  width: auto;
-  max-width: min(var(--dc-image-max), var(--image-room));
+  width: 100%;
+  max-width: var(--image-fit, var(--dc-image-max));
   height: auto;
   max-height: var(--dc-image-h);
+  object-fit: contain;
   margin-top: var(--space-4);
   border-radius: var(--dc-radius);
 }
@@ -238,6 +248,7 @@
 }
 .image.broken {
   width: var(--dc-image-max);
+  max-width: 100%;
   aspect-ratio: 2;
 }
 .authorIcon.broken,

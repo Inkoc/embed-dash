@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { ExternalLink } from "lucide-react";
 import { completeButtonRows } from "@embed-dash/shared";
 import type { BotIdentity } from "@embed-dash/shared";
@@ -6,6 +6,7 @@ import type { Draft, Embed } from "../compose/draft";
 import { fieldRows } from "./fieldRows";
 import { Markdown } from "./Markdown";
 import { Media, mediaSource } from "./EmbedMedia";
+import { widthSettingImage } from "./media";
 import styles from "./DiscordPreview.module.css";
 
 interface Props {
@@ -126,19 +127,36 @@ function PreviewEmbed({
   time: string;
 }) {
   const { attachments } = draft;
+  const [image, setImage] = useState<{ src: string; width: number } | null>(
+    null,
+  );
   const hasThumbnail = mediaSource(embed.thumbnail, attachments) !== null;
-  const rows = fieldRows(embed.fields, hasThumbnail);
+  const rows = fieldRows(embed.fields);
   const title = embed.title.trim();
   const description = embed.description.trim();
   const footer = embed.footer.text.trim();
   const author = embed.author.name.trim();
   const when = embedTime(embed.timestamp, time);
   const color = /^#[0-9a-f]{6}$/i.test(embed.color) ? embed.color : undefined;
+  // Discord caps an embed at its large image plus bar and padding once the
+  // image is shown at least this wide, so the text wraps at the image's edge.
+  const imageWidth =
+    image &&
+    image.src === mediaSource(embed.image, attachments) &&
+    image.width >= widthSettingImage
+      ? `${image.width}px`
+      : undefined;
 
   return (
     <div
       className={styles.embed}
-      style={color ? ({ "--embed-color": color } as CSSProperties) : undefined}
+      style={
+        {
+          "--embed-color": color,
+          "--embed-image": imageWidth,
+        } as CSSProperties
+      }
+      data-image-width={imageWidth ? "" : undefined}
       data-testid="preview-embed"
       data-embed=""
     >
@@ -199,7 +217,12 @@ function PreviewEmbed({
             ))}
           </div>
         )}
-        <Media url={embed.image} kind="image" attachments={attachments} />
+        <Media
+          url={embed.image}
+          kind="image"
+          attachments={attachments}
+          onFit={setImage}
+        />
         <Media
           url={embed.thumbnail}
           kind="thumbnail"

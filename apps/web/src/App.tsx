@@ -174,7 +174,7 @@ function Shell() {
               <EditPanel />
             )}
             <Routes>
-              <Route path="/" element={<ComposeView theme={theme} />} />
+              <Route path="/" element={<ComposeView />} />
               <Route
                 path="/send"
                 element={editing ? <Navigate to="/" replace /> : <SendView />}
@@ -183,7 +183,7 @@ function Shell() {
                 path="/history/:id?"
                 element={
                   <Suspense fallback={<HistoryLoading />}>
-                    <HistoryView theme={theme} />
+                    <HistoryView />
                   </Suspense>
                 }
               />

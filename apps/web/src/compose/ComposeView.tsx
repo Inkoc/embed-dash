@@ -24,8 +24,8 @@ import {
 } from "@embed-dash/shared";
 import { useBot } from "../bot";
 import { date } from "../history/presentation";
+import { AppearancePicker } from "../preview/AppearancePicker";
 import { DiscordPreview } from "../preview/DiscordPreview";
-import type { Theme } from "../theme";
 import { SavedNote, SaveTemplate } from "../templates/SaveTemplate";
 import type { StartedFrom } from "../templates/TemplatesView";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
@@ -53,7 +53,7 @@ import styles from "./ComposeView.module.css";
 
 const format = (n: number) => n.toLocaleString("en-GB");
 
-export function ComposeView({ theme }: { theme: Theme }) {
+export function ComposeView() {
   const {
     draft,
     setDraft,
@@ -410,7 +410,7 @@ export function ComposeView({ theme }: { theme: Theme }) {
         <div className={styles.frame} ref={frame}>
           <p className={styles.strip}>
             <span className={styles.live}>Live preview</span>
-            <span>{theme === "dark" ? "Discord dark" : "Discord light"}</span>
+            <AppearancePicker />
           </p>
           <DiscordPreview
             draft={written(draft)}

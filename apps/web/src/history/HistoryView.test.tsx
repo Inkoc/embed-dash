@@ -272,10 +272,7 @@ function showDetail() {
       <DraftProvider>
         <MemoryRouter initialEntries={["/history/entry"]}>
           <Routes>
-            <Route
-              path="/history/:id"
-              element={<HistoryView theme="light" />}
-            />
+            <Route path="/history/:id" element={<HistoryView />} />
           </Routes>
         </MemoryRouter>
       </DraftProvider>

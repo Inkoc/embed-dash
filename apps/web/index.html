@@ -27,6 +27,16 @@
             : matchMedia("(prefers-color-scheme: dark)").matches
               ? "dark"
               : "light";
+        // The preview's Discord appearance is its own choice, dark unless
+        // changed. Same key as src/preview/appearance.ts.
+        var preview = null;
+        try {
+          preview = localStorage.getItem("embed-dash:preview-appearance");
+        } catch (error) {}
+        document.documentElement.dataset.preview =
+          ["light", "dark", "darker", "darkest"].indexOf(preview) >= 0
+            ? preview
+            : "dark";
       })();
     </script>
   </head>

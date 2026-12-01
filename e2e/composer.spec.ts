@@ -284,7 +284,7 @@ test("on phones the views take their own row, with or without Sign out, and hold
   await expectPhoneHeaderFits(page);
 });
 
-test("the theme switch is remembered and applied before first paint", async ({
+test("the theme switch and the preview appearance are remembered separately and applied before first paint", async ({
   page,
 }) => {
   await page.emulateMedia({ colorScheme: "light" });
@@ -292,18 +292,28 @@ test("the theme switch is remembered and applied before first paint", async ({
   const html = page.locator("html");
   await expect(html).toHaveAttribute("data-theme", "light");
   const toggle = page.getByRole("switch", { name: "Dark theme" });
+  const appearance = page.getByRole("combobox", {
+    name: "Discord appearance",
+  });
+  const chat = page.getByRole("article", { name: "Message preview" });
   await expect(toggle).toHaveAttribute("aria-checked", "false");
-  await expect(page.getByText("Discord light")).toBeVisible();
+  // Discord's dark chat by default, inside the light app.
+  await expect(appearance).toHaveValue("dark");
+  await expect(chat).toHaveCSS("background-color", "rgb(49, 51, 56)");
   await toggle.click();
   await expect(html).toHaveAttribute("data-theme", "dark");
-  await expect(page.getByText("Discord dark")).toBeVisible();
+  await expect(chat).toHaveCSS("background-color", "rgb(49, 51, 56)");
+  await appearance.selectOption("light");
+  await expect(chat).toHaveCSS("background-color", "rgb(255, 255, 255)");
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", "dark");
   await expect(toggle).toHaveAttribute("aria-checked", "true");
-  // With the app's scripts blocked, only the inline pre-paint script can set the theme.
+  await expect(appearance).toHaveValue("light");
+  // With the app's scripts blocked, only the inline pre-paint script can set them.
   await page.route("**/assets/*.js", (route) => route.abort());
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", "dark");
+  await expect(html).toHaveAttribute("data-preview", "light");
 });
 
 test("view switching never waits: clicks land during transitions", async ({
@@ -411,7 +421,9 @@ test("embeds keep Discord's widths at both presets, and a large image runs under
       contentType: "image/svg+xml",
       body: route.request().url().endsWith("wide.svg")
         ? picture(1600, 900)
-        : picture(256, 256),
+        : route.request().url().endsWith("tall.svg")
+          ? picture(400, 1000)
+          : picture(256, 256),
     }),
   );
   const embed = (overrides: object) => ({
@@ -447,6 +459,35 @@ test("embeds keep Discord's widths at both presets, and a large image runs under
           thumbnail: "https://pictures.example/thumb.svg",
           footer: { text: "Made by the crew", iconUrl: "" },
         }),
+        // A full embed: long text, fields, a code block and a list beside the
+        // thumbnail, then a large landscape image and a footer.
+        embed({
+          thumbnail: "https://pictures.example/thumb.svg",
+          image: "https://pictures.example/wide.svg",
+          footer: { text: "Made by the crew", iconUrl: "" },
+          fields: [
+            {
+              name: "Server address",
+              value: "```\nplay.harbour.example\n```",
+              inline: false,
+            },
+            {
+              name: "Install",
+              value:
+                "1. Install the launcher\n2. Double-click `Harbour.pack`, or drag the downloaded `Harbour.zip` into the launcher window\n3. Set `Maximum memory` to `12288 MB` if your system has 16 GB of memory or more",
+              inline: false,
+            },
+            { name: "Region", value: "Europe", inline: true },
+            { name: "Mode", value: "Survival", inline: true },
+            { name: "Slots", value: "40", inline: true },
+          ],
+        }),
+        // A tall image is shown at most 300px high, too narrow to set the width.
+        embed({
+          description:
+            "The harbour server restarts at six for the season update, so finish your voyage before then.",
+          image: "https://pictures.example/tall.svg",
+        }),
       ],
     },
   );
@@ -455,12 +496,14 @@ test("embeds keep Discord's widths at both presets, and a large image runs under
   await expect(
     page.getByRole("button", { name: "Desktop", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
-  const [short, long, pictures, thumbOnly] = await preview(page).all();
+  const [short, long, pictures, thumbOnly, full, tall] =
+    await preview(page).all();
   const width = async (locator: Locator) =>
     (await locator.boundingBox())!.width;
-  // A short embed fits its text; a long one stops at Discord's 516px.
+  // A short embed fits its text; a long one stops at Discord's 516px of
+  // content and padding, plus the 4px bar.
   expect(await width(short!)).toBeLessThan(300);
-  expect(await width(long!)).toBe(516);
+  expect(await width(long!)).toBe(520);
   const image = pictures!.getByRole("img", { name: "Embed image" });
   const thumbnail = pictures!.getByRole("img", { name: "Embed thumbnail" });
   await expect(image).toHaveJSProperty("complete", true);
@@ -492,6 +535,28 @@ test("embeds keep Discord's widths at both presets, and a large image runs under
     besideThumb.x,
   );
 
+  // A full embed is as wide as its 400px image plus bar and padding, however
+  // long its text: the text column wraps beside the thumbnail instead of
+  // widening the embed, and three inline fields still share a row.
+  const fullImage = full!.getByRole("img", { name: "Embed image" });
+  await expect(fullImage).toHaveJSProperty("complete", true);
+  expect(await width(fullImage)).toBe(400);
+  await expect.poll(async () => width(full!)).toBe(432);
+  const fullThumb = (await full!
+    .getByRole("img", { name: "Embed thumbnail" })
+    .boundingBox())!;
+  const install = (await full!.getByRole("list").boundingBox())!;
+  expect(install.x + install.width).toBeLessThanOrEqual(fullThumb.x);
+  const region = (await full!.getByText("Region").boundingBox())!;
+  const slots = (await full!.getByText("Slots").boundingBox())!;
+  expect(slots.y).toBe(region.y);
+  // A tall image is fitted to 120 by 300 and leaves the width to the text.
+  const tallImage = tall!.getByRole("img", { name: "Embed image" });
+  await expect(tallImage).toHaveJSProperty("complete", true);
+  const tallBox = (await tallImage.boundingBox())!;
+  expect([tallBox.width, tallBox.height]).toEqual([120, 300]);
+  expect(await width(tall!)).toBe(520);
+
   // At the Phone preset an embed with enough text fills the message body, and
   // the image shrinks to the room inside the embed.
   await page.getByRole("button", { name: "Phone", exact: true }).click();
@@ -504,9 +569,11 @@ test("embeds keep Discord's widths at both presets, and a large image runs under
     );
   });
   await expect.poll(async () => width(long!)).toBeCloseTo(body, 0);
-  expect(await width(long!)).toBeLessThan(516);
+  expect(await width(long!)).toBeLessThan(520);
   expect(await width(pictures!)).toBeCloseTo(body, 0);
   expect(await width(image)).toBeLessThan(400);
+  expect(await width(full!)).toBeCloseTo(body, 0);
+  expect(await width(fullImage)).toBeLessThan(400);
   expect((await image.boundingBox())!.x + (await width(image))).toBeLessThan(
     (await pictures!.boundingBox())!.x + (await width(pictures!)),
   );
@@ -529,6 +596,16 @@ test("the composer passes axe and loads cleanly under the CSP", async ({
   await page.emulateMedia({ colorScheme: "dark", reducedMotion: "reduce" });
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   expect(await axe(page)).toEqual([]);
+  // Every Discord appearance keeps the preview's contrast.
+  await page.getByRole("button", { name: "Start from an example" }).click();
+  const appearance = page.getByRole("combobox", {
+    name: "Discord appearance",
+  });
+  for (const name of ["light", "darker", "darkest"]) {
+    await appearance.selectOption(name);
+    await expect(page.locator("html")).toHaveAttribute("data-preview", name);
+    expect(await axe(page)).toEqual([]);
+  }
   expect(errors).toEqual([]);
 });
 
