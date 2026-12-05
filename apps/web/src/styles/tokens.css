@@ -145,7 +145,7 @@
   --dc-author-icon: 24px;
   --dc-footer-icon: 20px;
   --dc-bar: 4px;
-  --dc-embed-max: 516px;
+  --dc-embed-max: 520px; /* 516px of content and padding, plus the colour bar */
   --dc-image-max: 400px;
   --dc-thumb: 80px;
   --dc-radius: 4px;
@@ -167,6 +167,7 @@
   --dc-emoji: 1.375em;
   --dc-emoji-gap: 0.05em;
   --dc-chip-pad: 0.125em;
+  --dc-code-chip-pad: 0.2em; /* inline code is padded on every side, so its box fills the line */
   --dc-code-pad: 0.5em;
   --dc-code-max: 90%;
   --dc-underline-offset: 0.15em;
@@ -222,27 +223,6 @@
     0 2px 4px oklch(23% 0.03 250 / 0.12);
   --shadow-bar: 0 -8px 24px -16px oklch(23% 0.03 250 / 0.4);
   --tray-edge: inset 0 1px 0 oklch(100% 0 0 / 0.06);
-
-  /* Discord's light chat; the link is darkened slightly so it passes AA on the embed */
-  --dc-button: #e3e5e8;
-  --dc-button-hover: #d7d9dc;
-  --dc-bg: #ffffff;
-  --dc-embed: #f2f3f5;
-  --dc-text-color: #313338;
-  --dc-head: #060607;
-  --dc-muted: #5c5e66;
-  --dc-link: #0063d3;
-  --dc-placeholder: #e3e5e8;
-  --dc-code-bg: #f2f3f5;
-  --dc-code-bg-embed: #e3e5e8;
-  --dc-code-line: #e3e5e8;
-  --dc-quote: #c4c9ce;
-  --dc-spoiler: #c4c9ce;
-  --dc-spoiler-shown: rgb(6 6 7 / 0.08);
-  --dc-mention-bg: rgb(88 101 242 / 0.15);
-  --dc-mention: #4752c4;
-  --dc-stamp-bg: rgb(6 6 7 / 0.08);
-  --dc-link-tint: rgb(6 6 7 / 0.04);
 }
 
 /* Dark: a blue-black desk, sheets one step lighter, the tray one step above that. */
@@ -286,8 +266,16 @@
   --shadow-bar: 0 -8px 24px -16px oklch(0% 0 0 / 0.6);
   --tray-edge:
     inset 0 1px 0 oklch(100% 0 0 / 0.07), 0 0 0 1px oklch(40% 0.035 246);
+}
 
-  /* Discord's dark chat */
+/*
+ * The preview's Discord appearance, chosen beside the preview and kept apart
+ * from the app theme (data-preview on the root, set in index.html and
+ * src/preview/appearance.ts). Dark is Discord's default chat and the fallback.
+ */
+:root,
+:root[data-preview="dark"] {
+  --dc-scheme: dark;
   --dc-button: #4e5058;
   --dc-button-hover: #5c5e66;
   --dc-bg: #313338;
@@ -307,4 +295,71 @@
   --dc-mention: #c9cdfb;
   --dc-stamp-bg: rgb(255 255 255 / 0.06);
   --dc-link-tint: rgb(255 255 255 / 0.04);
+}
+
+/* Discord's light chat; the link is darkened slightly so it passes AA on the embed */
+:root[data-preview="light"] {
+  --dc-scheme: light;
+  --dc-button: #e3e5e8;
+  --dc-button-hover: #d7d9dc;
+  --dc-bg: #ffffff;
+  --dc-embed: #f2f3f5;
+  --dc-text-color: #313338;
+  --dc-head: #060607;
+  --dc-muted: #5c5e66;
+  --dc-link: #0063d3;
+  --dc-placeholder: #e3e5e8;
+  --dc-code-bg: #f2f3f5;
+  --dc-code-bg-embed: #e3e5e8;
+  --dc-code-line: #e3e5e8;
+  --dc-quote: #c4c9ce;
+  --dc-spoiler: #c4c9ce;
+  --dc-spoiler-shown: rgb(6 6 7 / 0.08);
+  --dc-mention-bg: rgb(88 101 242 / 0.15);
+  --dc-mention: #4752c4;
+  --dc-stamp-bg: rgb(6 6 7 / 0.08);
+  --dc-link-tint: rgb(6 6 7 / 0.04);
+}
+
+/*
+ * Darker and darkest approximate Discord's deeper dark appearances: the chat
+ * drops towards black and the embed stays one step above it. Text and link
+ * colours are the dark set's, which only gain contrast here.
+ */
+:root[data-preview="darker"],
+:root[data-preview="darkest"] {
+  --dc-scheme: dark;
+  --dc-text-color: #dbdee1;
+  --dc-head: #f2f3f5;
+  --dc-muted: #949ba4;
+  --dc-link: #00a8fc;
+  --dc-spoiler-shown: rgb(255 255 255 / 0.1);
+  --dc-mention-bg: rgb(88 101 242 / 0.3);
+  --dc-mention: #c9cdfb;
+  --dc-stamp-bg: rgb(255 255 255 / 0.06);
+  --dc-link-tint: rgb(255 255 255 / 0.04);
+}
+:root[data-preview="darker"] {
+  --dc-button: #3a3a41;
+  --dc-button-hover: #46464e;
+  --dc-bg: #1a1a1e;
+  --dc-embed: #242429;
+  --dc-placeholder: #2f2f35;
+  --dc-code-bg: #242429;
+  --dc-code-bg-embed: #1a1a1e;
+  --dc-code-line: #1a1a1e;
+  --dc-quote: #44454c;
+  --dc-spoiler: #121214;
+}
+:root[data-preview="darkest"] {
+  --dc-button: #2b2b31;
+  --dc-button-hover: #36363d;
+  --dc-bg: #070709;
+  --dc-embed: #141417;
+  --dc-placeholder: #222226;
+  --dc-code-bg: #141417;
+  --dc-code-bg-embed: #070709;
+  --dc-code-line: #070709;
+  --dc-quote: #3a3b41;
+  --dc-spoiler: #000000;
 }

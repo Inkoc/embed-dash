@@ -13,6 +13,7 @@ import type { Template } from "@embed-dash/shared";
 import { useBot } from "../bot";
 import { isBlank, toMessage, useDraft, withIds } from "../compose/draft";
 import { useEditorState } from "../compose/editorState";
+import { AppearancePicker } from "../preview/AppearancePicker";
 import { DiscordPreview } from "../preview/DiscordPreview";
 import { asAppError, type Action, type AppError } from "../errors";
 import { ClosedDrawer } from "../ui/ClosedDrawer";
@@ -144,20 +145,30 @@ export function TemplatesView() {
     );
   else
     body = (
-      <ul className={styles.sheet} ref={list} aria-labelledby="templates-title">
-        {templates.data.map((template) => (
-          <Row
-            key={template.id}
-            template={template}
-            composerBlank={composerBlank}
-            onAction={(kind) => {
-              setFailure(null);
-              if (kind === "start" && isBlank(draft)) start(template);
-              else setPending({ kind, template });
-            }}
-          />
-        ))}
-      </ul>
+      <>
+        {/* Over the miniatures, as over Compose's and History's preview. */}
+        <div className={styles.listBar}>
+          <AppearancePicker />
+        </div>
+        <ul
+          className={styles.sheet}
+          ref={list}
+          aria-labelledby="templates-title"
+        >
+          {templates.data.map((template) => (
+            <Row
+              key={template.id}
+              template={template}
+              composerBlank={composerBlank}
+              onAction={(kind) => {
+                setFailure(null);
+                if (kind === "start" && isBlank(draft)) start(template);
+                else setPending({ kind, template });
+              }}
+            />
+          ))}
+        </ul>
+      </>
     );
 
   const target = pending?.template;

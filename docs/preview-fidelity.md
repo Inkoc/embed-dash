@@ -20,6 +20,7 @@ Discord publishes the grammar for messages but no per-field matrix for embeds (i
 - **observed**: widely reported by bot makers (and consistent with how Discord's clients have behaved for years), but not stated by Discord.
 - **assumed**: our best reading, to be confirmed against a client.
 - **compared**: measured on screenshots of a real Discord client next to the preview.
+- **client code**: read from the Discord desktop client's own stylesheet and embed component (sources in `docs/decisions.md`, Milestone 4).
 
 ## Which parts get which formatting
 
@@ -111,33 +112,37 @@ Sizes are CSS pixels at Discord's default zoom and the browser's default font si
 
 | Behaviour | Evidence |
 |---|---|
-| An embed is as wide as its content needs, up to 516px (4px colour bar included); it doesn't stretch across the message. The same message (a heading, four fields, a thumbnail and a footer) measured about 383px in Discord and 407px in the preview: 24px (6%) wider, because the stand-in font sets the longest line wider (see *Font* below) | compared |
-| Inside the embed: 8px padding at the top, 16px right and bottom, 12px left of the text. The thumbnail is at most 80 by 80px, top right, 10px below the embed's top edge and 16px from the text | compared |
-| The large image is shown at its own size, at most 400px wide and 300px tall, shrinking with the embed in a narrow chat. The same message with a large image added is 432px wide in the preview and about 430px in Discord, since the image sets the width | compared |
+| An embed is as wide as its content needs, up to 516px of padded content plus the 4px colour bar (520px); it doesn't stretch across the message. The same message (a heading, four fields, a thumbnail and a footer) measured about 383px in Discord and 407px in the preview: 24px (6%) wider, because the stand-in font sets the longest line wider (see *Font* below) | client code; compared |
+| Inside the embed: 8px padding at the top, 16px right and bottom, 12px left of the text. The thumbnail is fitted into 80 by 80px without being enlarged, top right, 10px below the embed's top edge and 16px from the text | compared |
+| The large image is fitted into 400 by 300, keeping its proportions and never enlarged, and shrinks with the embed in a narrow chat. A tall 400 by 1000 picture is shown at 120 by 300 | client code |
+| An image fitted 300px wide or more caps the embed at the image plus 32px (bar and padding), however long the text: a full embed (thumbnail, long fields, a code block, a list, a landscape image, a footer) is 432px wide in both, and its text wraps beside the thumbnail at the same words. A narrower image leaves the width to the text | client code; compared |
 | With a thumbnail, the large image runs under it across the whole embed, starting at the text's left edge, and the footer follows it there | compared |
 | With a thumbnail and no large image, the footer stays in the text column beside the thumbnail | assumed |
 | List items sit 4px apart (18px lines, a new item every 22px) | compared |
+| Inline code is a box padded 0.2em on every side with a 3px radius, at 85% size; inside an embed it sits on the embed's darker code colour with no border | client code (no border in embeds); observed (padding, radius and size, as community renderers copy Discord's markup) |
 | Bold is one fixed weight (700) wherever it sits, so in a title or field name, which are already semibold (600), bold is only a little heavier than the text around it | assumed |
 | Footer text is 12px semibold in the body text colour, not the muted grey of the message time | compared |
-| Up to three inline fields share a row; two when a thumbnail takes the right edge; each row's fields split the width evenly | observed |
+| Up to three inline fields share a row, with or without a thumbnail; each row's fields split the width evenly | client code (rows); assumed (even split) |
 | Inline fields don't widen the embed beyond what their text needs, so an embed of short inline fields can be narrow | assumed |
 | A field that isn't inline takes the full row and ends the run of inline fields before it | observed |
 | Colour bar on the left; thumbnail top right beside the text; image below the fields; footer last, with its icon and the time after a bullet | observed |
 | All ten embeds a message can carry are shown, in order | documented (limit) |
 | A picture whose link doesn't load is replaced by a grey placeholder of the same size; a broken author or footer icon becomes an empty grey circle | observed (Discord's broken-image box); assumed (icons) |
-| Dark and light follow the app theme, in Discord's dark and light chat colours | documented in `DESIGN.md` |
+| The preview's colours are its own choice beside it (Discord's dark by default, or light; darker and darkest approximate Discord's deeper dark appearances), independent of the app theme | documented in `DESIGN.md` |
 
 ## Known differences
 
 Deliberate, or not covered yet:
 
 - **Font.** Noto Sans stands in for Discord's own typeface. It sets the same text about 10% wider, so line breaks can fall in slightly different places, an embed sized by its text comes out a little wider, and description and field text looks a touch larger. Code uses the system's monospace font.
-- **Links are always underlined.** Discord underlines only on hover. The link colour alone isn't distinct enough from body text to be the only cue, and accessibility comes first.
+- **Links are always underlined.** Discord underlines embed links only on hover by default (`.embedLink:hover { text-decoration: underline }` in the client's stylesheet; an accessibility setting underlines them always). The link colour stands only 1.9:1 (dark) and 2.2:1 (light) off body text, below the 3:1 that colour alone needs, so the preview keeps the underline: accessibility comes first.
 - **Chips in a linked title.** A timestamp, inline code or revealed spoiler in a title with a link uses a lighter tint than elsewhere, so the link-coloured text keeps AA contrast.
 - **Light-theme mention ink** is a little darker than Discord's so it passes AA contrast on the embed, like the light link colour.
 - **Mention names.** With no server context, user, role and channel mentions show Discord's fallback labels ("@unknown-user", "@deleted-role", "#unknown"). The ID is in the chip's tooltip. Readers in the server see the real names.
 - **Narrow inline fields** (assumed; not checked against a client). When the message is too narrow to give the fields 20rem (a narrow preview beside the editor on a tablet), inline fields sit two per row instead of three, so ordinary words don't split mid-word in columns too thin to hold them.
-- **Theme greys.** Text and embed colours are Discord's default dark and light themes; a client set to another theme shows different greys.
+- **Theme greys.** Dark and light are Discord's default dark and light chat colours; darker and darkest are approximations, and a client skin shows its own greys.
+- **Embed border.** Current clients draw a faint 1px border around the embed; the preview doesn't, so its image column is 1px wider than Discord's.
+- **Image size before loading.** Discord knows a picture's size from the message; the preview learns it when the picture loads, so a large image starts in the 400px box and the embed settles to its width a moment later.
 - **Code blocks** aren't syntax-highlighted.
 - **Unicode emoji** use the system emoji font, not Discord's emoji images, and are not enlarged when a message is only emoji.
 - **Slash-command and server-navigation links** (`</name:id>`, `<id:customize>`) show as typed; they need a server to resolve.

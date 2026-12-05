@@ -156,3 +156,80 @@ test("beside a thumbnail, the large image and footer share its grid", () => {
   expect(image.parentElement).toBe(grid);
   expect(screen.getByText("Footer").closest("p")!.parentElement).toBe(grid);
 });
+
+/** Loads a picture in jsdom, which has no image decoder, at the given size. */
+function load(img: HTMLElement, width: number, height: number) {
+  Object.defineProperty(img, "naturalWidth", { value: width });
+  Object.defineProperty(img, "naturalHeight", { value: height });
+  fireEvent.load(img);
+}
+
+const pictured = (image: string, thumbnail = "") =>
+  withIds({
+    content: "",
+    attachments: [],
+    embeds: [{ ...emptyEmbed(), title: "Pictures", image, thumbnail }],
+  });
+
+test.each([
+  // source size, shown at, embed capped at the image (plus 32px of bar and padding)
+  [1600, 900, "400px", "400 / 225", true],
+  [600, 600, "300px", "300 / 300", true],
+  [350, 200, "350px", "350 / 200", true],
+  [400, 1000, "120px", "120 / 300", false],
+  [200, 100, "200px", "200 / 100", false],
+])(
+  "a %ix%i image is drawn at %s and sets the embed's width: %s",
+  (width, height, fit, ratio, capped) => {
+    show(pictured("https://example.com/picture.png"));
+    const image = screen.getByRole("img", { name: "Embed image" });
+    load(image, width, height);
+    expect(image.style.getPropertyValue("--image-fit")).toBe(fit);
+    expect(image.style.aspectRatio).toBe(ratio);
+    const embed = screen.getByTestId("preview-embed");
+    expect(embed.hasAttribute("data-image-width")).toBe(capped);
+    expect(embed.style.getPropertyValue("--embed-image")).toBe(
+      capped ? fit : "",
+    );
+  },
+);
+
+test("a new image link drops the width the old one set", () => {
+  const { rerender } = show(pictured("https://example.com/wide.png"));
+  load(screen.getByRole("img", { name: "Embed image" }), 1600, 900);
+  expect(
+    screen.getByTestId("preview-embed").hasAttribute("data-image-width"),
+  ).toBe(true);
+  rerender(
+    <DiscordPreview
+      draft={pictured("https://example.com/other.png")}
+      bot={{ id: "1", name: "Bot", avatarUrl: null }}
+      botPending={false}
+      time="Today at 18:00"
+    />,
+  );
+  const embed = screen.getByTestId("preview-embed");
+  expect(embed.hasAttribute("data-image-width")).toBe(false);
+  expect(
+    screen.getByRole("img", { name: "Embed image" }).style.aspectRatio,
+  ).toBe("");
+});
+
+test("a thumbnail is fitted into 80 by 80 and never enlarged", () => {
+  show(pictured("", "https://example.com/thumb.png"));
+  const thumbnail = screen.getByRole("img", { name: "Embed thumbnail" });
+  load(thumbnail, 256, 128);
+  expect([thumbnail.style.width, thumbnail.style.height]).toEqual([
+    "80px",
+    "40px",
+  ]);
+  cleanup();
+  show(pictured("", "https://example.com/small.png"));
+  const small = screen.getByRole("img", { name: "Embed thumbnail" });
+  load(small, 40, 32);
+  expect([small.style.width, small.style.height]).toEqual(["40px", "32px"]);
+  // A thumbnail never sets the embed's width.
+  expect(
+    screen.getByTestId("preview-embed").hasAttribute("data-image-width"),
+  ).toBe(false);
+});

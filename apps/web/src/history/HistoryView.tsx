@@ -30,6 +30,7 @@ import {
   messageLink,
 } from "@embed-dash/shared";
 import { withIds, useDraft } from "../compose/draft";
+import { AppearancePicker } from "../preview/AppearancePicker";
 import { DiscordPreview } from "../preview/DiscordPreview";
 import { useBot } from "../bot";
 import {
@@ -52,7 +53,6 @@ import { startSend } from "../send/sendApi";
 import { ImportFailure, openMessage } from "./importApi";
 import { OpenByLinkDialog } from "./OpenByLinkDialog";
 import type { Session } from "../shell/SessionGate";
-import type { Theme } from "../theme";
 import { FailureDetail } from "../ui/FailureDetail";
 import styles from "./HistoryView.module.css";
 
@@ -98,12 +98,12 @@ function Failure({ error, retry }: { error: Error; retry: () => void }) {
     </div>
   );
 }
-export default function HistoryView({ theme }: { theme: Theme }) {
+export default function HistoryView() {
   const { id } = useParams();
   useEffect(() => () => returnRows.clear(), []);
   return (
     <section className={styles.view}>
-      {id ? <Detail id={id} theme={theme} /> : <HistoryList />}
+      {id ? <Detail id={id} /> : <HistoryList />}
     </section>
   );
 }
@@ -668,7 +668,7 @@ export function HistoryList() {
     </>
   );
 }
-function Detail({ id, theme }: { id: string; theme: Theme }) {
+function Detail({ id }: { id: string }) {
   const [params] = useSearchParams();
   useEffect(() => {
     returnRows.set(params.toString(), id);
@@ -931,7 +931,7 @@ function Detail({ id, theme }: { id: string; theme: Theme }) {
             <section className={styles.sheet}>
               <div className={styles.sectionHead}>
                 <h3>Message preview</h3>
-                <span>Discord {theme}</span>
+                <AppearancePicker />
                 <time dateTime={new Date(previewTime!).toISOString()}>
                   {date(previewTime!)}
                 </time>
@@ -943,10 +943,7 @@ function Detail({ id, theme }: { id: string; theme: Theme }) {
                   earlier version.
                 </p>
               )}
-              <div
-                className={`${styles.preview} ${styles.historyPreview}`}
-                data-theme={theme}
-              >
+              <div className={`${styles.preview} ${styles.historyPreview}`}>
                 <DiscordPreview
                   draft={draft}
                   bot={bot.data}

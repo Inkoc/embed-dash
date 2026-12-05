@@ -8,7 +8,7 @@ import {
 } from "react";
 
 /**
- * Desktop is wide enough for an embed to reach Discord's full 516 px; phone
+ * Desktop is wide enough for an embed to reach Discord's full 520 px; phone
  * matches a common phone viewport.
  */
 export const widthPresets = { desktop: 640, phone: 360 } as const;
