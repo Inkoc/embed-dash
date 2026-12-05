@@ -1069,3 +1069,20 @@ export function destinationProblem(
   const code = destinationFailure(payload, channel);
   return code ? `#${channel.name}: ${deliveryErrors[code]}` : null;
 }
+
+export const deleteSendRequestSchema = z.object({
+  alsoDeleteFromDiscord: z.boolean(),
+});
+export type DeleteSendRequest = z.infer<typeof deleteSendRequestSchema>;
+export const deleteSendResponseSchema = z.object({
+  removed: z.boolean(),
+  results: z.array(
+    z.object({
+      targetId: z.uuid(),
+      channelName: z.string(),
+      status: z.enum(["deleted", "already-deleted", "skipped", "failed"]),
+      reason: z.string().optional(),
+    }),
+  ),
+});
+export type DeleteSendResponse = z.infer<typeof deleteSendResponseSchema>;

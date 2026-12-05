@@ -442,8 +442,7 @@ export function Tray({
           className={styles.note}
           data-reason={blocked ? "" : undefined}
         >
-          {blocked ??
-            "Mentions notify nobody unless you allow it above. Your selection stays here while you switch views."}
+          {blocked ?? "Your selection stays here while you switch views."}
         </p>
       )}
     </aside>

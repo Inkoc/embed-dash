@@ -1,3 +1,4 @@
+import { DeleteSendDialog } from "./DeleteSendDialog";
 import { PublishOutcome, ForumReceipt } from "../send/SendPanel";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import {
@@ -719,6 +720,8 @@ function Detail({ id, theme }: { id: string; theme: Theme }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const arrived = useRef(false);
   const retryFocus = useRef<string | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const deleteTrigger = useRef<HTMLButtonElement>(null);
   const [confirmCancel, setConfirmCancel] = useState(false);
   const cancelTrigger = useRef<HTMLButtonElement>(null);
   const [cancelling, setCancelling] = useState(false);
@@ -837,6 +840,40 @@ function Detail({ id, theme }: { id: string; theme: Theme }) {
             >
               Edit
             </button>
+            {query.data.status !== "scheduled" && (
+              <button
+                className={styles.delete}
+                ref={deleteTrigger}
+                aria-haspopup="dialog"
+                disabled={
+                  query.data.status === "sending" ||
+                  query.data.edit?.status === "sending"
+                }
+                onClick={() => setDeleting(true)}
+              >
+                Delete
+              </button>
+            )}
+            {deleting && (
+              <DeleteSendDialog
+                send={query.data}
+                csrfToken={
+                  client.getQueryData<Session>(["session"])?.csrfToken ?? ""
+                }
+                onChanged={() => {
+                  void query.refetch();
+                  void client.invalidateQueries({ queryKey: ["history"] });
+                }}
+                onClose={() => {
+                  setDeleting(false);
+                  requestAnimationFrame(() => deleteTrigger.current?.focus());
+                }}
+                onRemoved={() => {
+                  void client.invalidateQueries({ queryKey: ["history"] });
+                  void navigate(`/history${params.size ? `?${params}` : ""}`);
+                }}
+              />
+            )}
             {query.data.status === "scheduled" && (
               <>
                 <button

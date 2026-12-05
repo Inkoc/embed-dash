@@ -6,6 +6,8 @@ import { drizzle } from "drizzle-orm/better-sqlite3";
 import type Database from "better-sqlite3";
 import type { FastifyInstance, FastifyReply } from "fastify";
 import {
+  deleteSendRequestSchema,
+  type DeleteSendResponse,
   historyQuerySchema,
   scheduleEditSchema,
   sendIdSchema,
@@ -40,6 +42,7 @@ import { createUploadStore } from "./uploads.js";
 import { registerImport } from "./importMessage.js";
 
 type Discord = {
+  deleteMessage: (channelId: string, messageId: string) => Promise<void>;
   createForum: ReturnType<
     typeof import("./discord.js").createDiscord
   >["createForum"];
@@ -1233,11 +1236,105 @@ export async function registerSends(
       .all();
   const editCopies = (targets: TargetRow[]) =>
     targets.filter((t) => t.messageId && t.editError !== "MESSAGE_DELETED");
+  const deleting = new Set<string>();
   const locked = (send: typeof sends.$inferSelect) =>
+    deleting.has(send.id) ||
     send.status === "scheduled" ||
     send.status === "cancelled" ||
     send.status === "sending" ||
     send.editStatus === "sending";
+
+  app.post("/api/sends/:id/delete", idParams, async (request, reply) => {
+    const { id } = request.params as { id: string };
+    const body = deleteSendRequestSchema.safeParse(request.body);
+    if (!body.success)
+      return reply
+        .code(400)
+        .send(
+          sendError(
+            "INVALID_REQUEST",
+            "Choose whether to delete from Discord.",
+          ),
+        );
+    const current = db.select().from(sends).where(eq(sends.id, id)).get();
+    if (!current)
+      return reply
+        .code(404)
+        .send(sendError("NOT_FOUND", "That send doesn’t exist."));
+    const copies = copiesFor(id);
+    const cancelledHistoryOnly =
+      current.status === "cancelled" &&
+      !body.data.alsoDeleteFromDiscord &&
+      !deleting.has(id);
+    if (
+      (!cancelledHistoryOnly && locked(current)) ||
+      copies.some((t) => t.publishStatus === "publishing")
+    )
+      return reply
+        .code(409)
+        .send(
+          sendError(
+            "SEND_IN_PROGRESS",
+            "Wait for the current operation to finish. Cancel waiting schedules instead.",
+          ),
+        );
+    // Claim synchronously, before the first Discord request, just as edits and retries do.
+    deleting.add(id);
+    try {
+      const results: DeleteSendResponse["results"] = [];
+      if (body.data.alsoDeleteFromDiscord) {
+        for (const copy of copies) {
+          const result = {
+            targetId: copy.id,
+            channelName: copy.channelName || copy.channelId,
+          };
+          if (!copy.messageId) {
+            results.push({ ...result, status: "skipped" });
+            continue;
+          }
+          let status: "deleted" | "already-deleted" = "deleted";
+          try {
+            await discord.deleteMessage(
+              copy.channelKind === "forum" ? copy.messageId : copy.channelId,
+              copy.messageId,
+            );
+          } catch (error) {
+            const details = safeErrorDetails(error);
+            if (
+              details.status === 404 &&
+              (details.discordCode === 10008 ||
+                (copy.channelKind === "forum" && details.discordCode === 10003))
+            )
+              status = "already-deleted";
+            else {
+              const reason =
+                details.status === 403
+                  ? "The bot lacks permission to delete this copy. Restore access to the channel, then retry."
+                  : details.status === 404
+                    ? "The channel is no longer accessible. Restore access or remove from History only."
+                    : discordFailure(error).message;
+              results.push({ ...result, status: "failed", reason });
+              continue;
+            }
+          }
+          // Existing edit eligibility already excludes copies known to be deleted.
+          db.update(sendTargets)
+            .set({ editStatus: "failed", editError: "MESSAGE_DELETED" })
+            .where(eq(sendTargets.id, copy.id))
+            .run();
+          results.push({ ...result, status });
+        }
+      }
+      const removed = !results.some((result) => result.status === "failed");
+      if (removed) {
+        db.delete(sends).where(eq(sends.id, id)).run();
+        destinations = undefined;
+      }
+      return { removed, results } satisfies DeleteSendResponse;
+    } finally {
+      deleting.delete(id);
+    }
+  });
 
   app.put("/api/sends/:id", idParams, async (request, reply) => {
     const { id } = request.params as { id: string };
@@ -1424,8 +1521,19 @@ export async function registerSends(
       return reply
         .code(404)
         .send(sendError("NOT_FOUND", "That send doesn’t exist."));
+    const current = db.select().from(sends).where(eq(sends.id, id)).get()!;
+    if (locked(current))
+      return reply
+        .code(409)
+        .send(
+          sendError(
+            "SEND_IN_PROGRESS",
+            "Wait for the current operation to finish.",
+          ),
+        );
     const copies = copiesFor(id).filter(
       (t) =>
+        t.editError !== "MESSAGE_DELETED" &&
         t.status === "sent" &&
         t.messageId &&
         t.publishStatus === "failed" &&

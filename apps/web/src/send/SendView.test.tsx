@@ -507,12 +507,24 @@ test("server shortcuts visibly distinguish servers with the same initials", asyn
       listing([
         guild("100", "Lanternfall Community", ["news"]),
         guild("200", "Lanternfall Cup EU", ["news"]),
+        guild("300", "A".repeat(100), ["news"]),
       ]),
     ),
   ]);
   renderSend();
   const strips = await screen.findAllByRole("navigation", { name: "Servers" });
   const strip = strips[1];
-  for (const name of ["Lanternfall Community", "Lanternfall Cup EU"])
-    expect(within(strip).getByText(name)).not.toHaveClass("visually-hidden");
+  for (const name of [
+    "Lanternfall Community",
+    "Lanternfall Cup EU",
+    "A".repeat(100),
+  ]) {
+    const label = within(strip).getByText(name);
+    expect(label).not.toHaveClass("visually-hidden");
+    expect(label.className).toContain("stripName");
+    const button = within(strip).getByRole("button", {
+      name: `${name}, 0 of 1 ticked`,
+    });
+    expect(button).not.toHaveAttribute("title");
+  }
 });

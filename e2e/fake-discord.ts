@@ -500,6 +500,7 @@ export function startFakeDiscord(port: number) {
   const threads: FakeThread[] = [];
   const unreadable = new Set<string>();
   const forcedPublishes = new Map<string, Forced>();
+  const forcedDeletes = new Map<string, Forced>();
   const forcedEdits = new Map<string, Forced>();
   const removed = new Set<string>();
   // Real snowflakes are past Number.MAX_SAFE_INTEGER, so ids must stay strings throughout.
@@ -605,16 +606,18 @@ export function startFakeDiscord(port: number) {
       return reply(messageObject(message));
     }
     if (
-      ["POST", "PATCH", "GET"].includes(request.method ?? "") &&
+      ["POST", "PATCH", "GET", "DELETE"].includes(request.method ?? "") &&
       section === "channels" &&
       (sub === "messages" || sub === "threads")
     ) {
       // Here `guildId` is the channel: the path is /channels/{id}/messages.
       const channel = guildId;
       const failures =
-        request.method === "PATCH" && forcedEdits.has(channel)
-          ? forcedEdits
-          : forced;
+        request.method === "DELETE"
+          ? forcedDeletes
+          : request.method === "PATCH" && forcedEdits.has(channel)
+            ? forcedEdits
+            : forced;
       const answer = failures.get(channel);
       if (answer) {
         if (--answer.times <= 0) failures.delete(channel);
@@ -639,6 +642,12 @@ export function startFakeDiscord(port: number) {
       );
       if (request.method !== "POST" && !existing)
         return reply({ message: "Unknown Message", code: 10008 }, 404);
+      if (request.method === "DELETE") {
+        messages.splice(messages.indexOf(existing!), 1);
+        response.removeHeader("content-type");
+        response.writeHead(204);
+        return response.end();
+      }
       if (request.method === "GET") {
         messageReads.push(channel);
         const owner = fakeGuilds.find((g) =>
@@ -870,6 +879,10 @@ export function startFakeDiscord(port: number) {
       channelId: string,
       failure: Omit<Forced, "times"> & { times?: number },
     ) => void forced.set(channelId, { times: 1, ...failure }),
+    failDelete: (
+      channelId: string,
+      failure: Omit<Forced, "times"> & { times?: number },
+    ) => void forcedDeletes.set(channelId, { times: 1, ...failure }),
     /** Refuses updates independently of initial delivery. */
     failEdit: (
       channelId: string,

@@ -485,6 +485,22 @@ export function SendControls({
       </button>
       {scheduling && (
         <>
+          {pings.length > 0 && (
+            <p className={styles.warning} role="status">
+              <TriangleAlert aria-hidden="true" />
+              <span>
+                Pings are on for{" "}
+                {pings
+                  .map((kind) => pingLabels[kind].label.toLowerCase())
+                  .join(", ")}
+                .
+              </span>
+            </p>
+          )}
+          <p className={styles.hint}>
+            {pings.length === 0 && "Mentions notify nobody. "}
+            {silent ? "Sends silently." : "Silent send is off."}
+          </p>
           <SchedulePicker
             value={due}
             onChange={setDue}
