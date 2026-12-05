@@ -1,0 +1,43 @@
+.body {
+  display: grid;
+  gap: var(--space-3);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.body label {
+  color: var(--ink);
+}
+.results {
+  padding: 0;
+  margin-top: var(--space-3);
+  display: grid;
+  gap: var(--space-3);
+  list-style: none;
+}
+.results li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.results svg {
+  width: var(--icon-md);
+  height: var(--icon-md);
+}
+.failed,
+.deleted,
+.skipped {
+  display: inline-flex;
+  flex: none;
+}
+.failed,
+.results li[data-status="failed"] strong {
+  color: var(--danger);
+}
+.deleted,
+.results li[data-status="deleted"] strong,
+.results li[data-status="already-deleted"] strong {
+  color: var(--accent);
+}
+.skipped {
+  color: var(--ink-2);
+}

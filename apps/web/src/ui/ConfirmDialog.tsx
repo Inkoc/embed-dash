@@ -4,6 +4,9 @@ import { keepTabInside } from "./dialogTab";
 
 interface Props {
   open: boolean;
+  pending?: boolean;
+  hideCancel?: boolean;
+  focusTitle?: boolean;
   title: string;
   children: ReactNode;
   confirmLabel: string;
@@ -17,6 +20,9 @@ interface Props {
 /** Asks before something that can't be undone; Cancel has focus, so Enter is the safe answer. */
 export function ConfirmDialog({
   open,
+  pending = false,
+  hideCancel = false,
+  focusTitle = false,
   title,
   children,
   confirmLabel,
@@ -28,6 +34,8 @@ export function ConfirmDialog({
   const titleId = useId();
   const bodyId = useId();
   const dialog = useRef<HTMLDialogElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const confirm = useRef<HTMLButtonElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
@@ -35,10 +43,14 @@ export function ConfirmDialog({
     if (!element) return;
     if (open && !element.open) {
       element.showModal();
-      cancel.current?.focus();
+      (cancel.current ?? confirm.current)?.focus();
     }
     if (!open && element.open) element.close();
   }, [open]);
+
+  useEffect(() => {
+    if (open && focusTitle && !pending) heading.current?.focus();
+  }, [open, focusTitle, pending, title]);
 
   return (
     <dialog
@@ -46,6 +58,9 @@ export function ConfirmDialog({
       className={styles.dialog}
       aria-labelledby={titleId}
       aria-describedby={bodyId}
+      onCancel={(event) => {
+        if (pending) event.preventDefault();
+      }}
       onClose={onCancel}
       onKeyDown={keepTabInside}
       onClick={(event) => {
@@ -53,20 +68,31 @@ export function ConfirmDialog({
       }}
     >
       <div className={styles.sheet}>
-        <h2 id={titleId}>{title}</h2>
+        <h2 ref={heading} tabIndex={-1} id={titleId}>
+          {title}
+        </h2>
         <div id={bodyId} className={styles.body}>
           {children}
         </div>
         <div className={styles.actions}>
+          {!hideCancel && (
+            <button
+              disabled={pending}
+              ref={cancel}
+              type="button"
+              className={styles.cancel}
+              onClick={onCancel}
+            >
+              {cancelLabel}
+            </button>
+          )}
           <button
-            ref={cancel}
+            ref={confirm}
+            disabled={pending}
             type="button"
-            className={styles.cancel}
-            onClick={onCancel}
+            className={styles[tone]}
+            onClick={onConfirm}
           >
-            {cancelLabel}
-          </button>
-          <button type="button" className={styles[tone]} onClick={onConfirm}>
             {confirmLabel}
           </button>
         </div>

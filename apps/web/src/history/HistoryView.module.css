@@ -439,3 +439,13 @@
     display: none;
   }
 }
+
+.view button.delete {
+  justify-self: start;
+  width: fit-content;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.view button.delete:hover {
+  background: var(--danger-wash);
+}

@@ -70,6 +70,7 @@ export function createDiscord(
     body: RESTPostAPIChannelMessageJSONBody,
     files: readonly MessageFile[],
   ) => Promise<DiscordMessage>;
+  deleteMessage: (channelId: string, messageId: string) => Promise<void>;
   publishMessage: (channelId: string, messageId: string) => Promise<void>;
   editMessage: (
     channelId: string,
@@ -329,6 +330,9 @@ export function createDiscord(
     );
   }
   return {
+    deleteMessage: async (channelId, messageId) => {
+      await client(rest).delete(Routes.channelMessage(channelId, messageId));
+    },
     getBot,
     getChannel,
     getMessage,
