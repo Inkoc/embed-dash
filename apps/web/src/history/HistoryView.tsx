@@ -24,6 +24,9 @@ import {
 } from "@tanstack/react-query";
 import {
   historyFiltersSchema,
+  historySortSchema,
+  type HistoryEntry,
+  type HistorySort,
   messageTitle,
   historyDetailSchema,
   historyResponseSchema,
@@ -48,6 +51,9 @@ import {
   historyRequest,
   destinationSummary,
   failureSummary,
+  historyTime,
+  storedHistorySort,
+  historySortStorageKey,
 } from "./presentation";
 import { startSend } from "../send/sendApi";
 import { ImportFailure, openMessage } from "./importApi";
@@ -114,12 +120,26 @@ const subscribeHint = (change: () => void) => {
   return () => query?.removeEventListener?.("change", change);
 };
 
+function RowTime({ entry, sort }: { entry: HistoryEntry; sort: HistorySort }) {
+  const time = historyTime(entry, sort);
+  return (
+    <time dateTime={new Date(time.value).toISOString()}>
+      {time.label} {date(time.value)}
+    </time>
+  );
+}
+
 export function HistoryList() {
   const hintHidden = useSyncExternalStore(
     subscribeHint,
     () => window.matchMedia?.(hiddenSearchHint).matches ?? false,
   );
   const [params, setParams] = useSearchParams();
+  const [sort, setSort] = useState(storedHistorySort);
+  const effectiveSort = historySortSchema.safeParse(params.get("sort"));
+  const selectedSort = effectiveSort.success ? effectiveSort.data : sort;
+  const requestParams = new URLSearchParams(params);
+  if (selectedSort !== "last-edited") requestParams.set("sort", selectedSort);
   const location = useLocation();
   const { beginEdit } = useDraft();
   const navigate = useNavigate();
@@ -210,13 +230,13 @@ export function HistoryList() {
   ).length;
   const query = useQuery({
     enabled: validation.success,
-    queryKey: ["history", params.toString()],
+    queryKey: ["history", requestParams.toString()],
     placeholderData: keepPreviousData,
     queryFn: async () => {
       if (!validation.success)
         throw new Error("Correct the history filters before searching.");
       return historyResponseSchema.parse(
-        await load(`/api/sends?${historyRequest(params)}`),
+        await load(`/api/sends?${historyRequest(requestParams)}`),
       );
     },
     retry: false,
@@ -359,6 +379,44 @@ export function HistoryList() {
             >
               ↓ Move to results
             </span>
+          </div>
+          <div className={styles.sort}>
+            <label>
+              Sort by
+              <select
+                value={
+                  params.get("status") === "scheduled"
+                    ? "soonest-first"
+                    : selectedSort
+                }
+                aria-describedby={
+                  params.get("status") === "scheduled"
+                    ? "history-sort-hint"
+                    : undefined
+                }
+                disabled={params.get("status") === "scheduled"}
+                onChange={(event) => {
+                  const next = historySortSchema.parse(event.target.value);
+                  setSort(next);
+                  try {
+                    localStorage.setItem(historySortStorageKey, next);
+                  } catch {
+                    // Storage may be unavailable; sorting still works for this visit.
+                  }
+                  change("sort", next);
+                }}
+              >
+                {params.get("status") === "scheduled" && (
+                  <option value="soonest-first">Soonest first</option>
+                )}
+                <option value="last-edited">Last edited</option>
+                <option value="newest-sent">Newest sent</option>
+                <option value="oldest-sent">Oldest sent</option>
+              </select>
+            </label>
+            {params.get("status") === "scheduled" && (
+              <p id="history-sort-hint">Scheduled sends are soonest first.</p>
+            )}
           </div>
           <button
             type="button"
@@ -580,11 +638,6 @@ export function HistoryList() {
                             {entry.publishFailureCount} not published
                           </span>
                         )}
-                        {entry.lastEditedAt && (
-                          <span className={styles.names}>
-                            Last edited {date(entry.lastEditedAt)}
-                          </span>
-                        )}
                         {entry.updateFailureCount > 0 &&
                           entry.updateFailures.length === 0 && (
                             <span className={styles.updateNotice}>
@@ -595,20 +648,7 @@ export function HistoryList() {
                             </span>
                           )}
                       </strong>
-                      <time
-                        dateTime={new Date(
-                          entry.status === "scheduled"
-                            ? (entry.scheduledAt ?? entry.createdAt)
-                            : entry.createdAt,
-                        ).toISOString()}
-                      >
-                        {entry.status === "scheduled" && "Due "}
-                        {date(
-                          entry.status === "scheduled"
-                            ? (entry.scheduledAt ?? entry.createdAt)
-                            : entry.createdAt,
-                        )}
-                      </time>
+                      <RowTime entry={entry} sort={selectedSort} />
                       <span>
                         {entry.channelCount}{" "}
                         {entry.channelCount === 1 ? "channel" : "channels"}

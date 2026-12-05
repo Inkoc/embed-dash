@@ -2440,6 +2440,12 @@ test("scheduled history orders by due time; create rejects past times; cancellat
       .json()
       .entries.map((e: { id: string }) => e.id),
   ).toEqual([sooner.id, later.id]);
+  for (const sort of ["last-edited", "newest-sent", "oldest-sent"])
+    expect(
+      (await s.app.inject(`/api/sends?status=scheduled&sort=${sort}`))
+        .json()
+        .entries.map((e: { id: string }) => e.id),
+    ).toEqual([sooner.id, later.id]);
   for (let i = 0; i < 2; i++)
     expect(
       (await s.app.inject({ method: "DELETE", url: `/api/sends/${later.id}` }))
@@ -3107,6 +3113,82 @@ test("History qualifies failed copies when channel names repeat across servers",
   expect(failed.json().entries[0].deliveryFailures).toEqual([
     "Lanternfall Cup EU: #news",
   ]);
+});
+
+test("history sorts by successful edits with sent fallbacks, stable ties and paging", async () => {
+  const s = await setup();
+  const database = new Database(join(s.dir, "embed-dash.db"));
+  try {
+    const insert = database.prepare(
+      "INSERT INTO sends (id, payload_json, search_text, status, created_at, updated_at, last_edited_at) VALUES (?, ?, '', ?, ?, ?, ?)",
+    );
+    for (const [id, status, created, edited] of [
+      ["edited", "done", 10, 50],
+      ["never-edited", "done", 40, null],
+      ["tie-a", "done", 30, null],
+      ["tie-b", "done", 30, null],
+      ["failed", "failed", 20, null],
+      ["unsent", "cancelled", 5, null],
+    ] as const)
+      insert.run(
+        id,
+        JSON.stringify(payload()),
+        status,
+        created,
+        created + 100,
+        edited,
+      );
+  } finally {
+    database.close();
+  }
+  const list = async (query: string) => {
+    const response = await s.app.inject({
+      url: `/api/sends?${query}`,
+      headers: s.headers,
+    });
+    expect(response.statusCode).toBe(200);
+    return response.json();
+  };
+  const ids = (result: { entries: { id: string }[] }) =>
+    result.entries.map((entry) => entry.id);
+  const recent = [
+    "edited",
+    "never-edited",
+    "tie-b",
+    "tie-a",
+    "failed",
+    "unsent",
+  ];
+  expect(ids(await list(""))).toEqual(recent);
+  expect(ids(await list("sort=last-edited"))).toEqual(recent);
+  expect(ids(await list("sort=newest-sent"))).toEqual([
+    "never-edited",
+    "tie-b",
+    "tie-a",
+    "failed",
+    "edited",
+    "unsent",
+  ]);
+  expect(ids(await list("sort=oldest-sent"))).toEqual([
+    "unsent",
+    "edited",
+    "failed",
+    "tie-a",
+    "tie-b",
+    "never-edited",
+  ]);
+  for (const sort of ["last-edited", "newest-sent", "oldest-sent"]) {
+    const all = ids(await list(`sort=${sort}`));
+    for (let page = 1; page <= 3; page++) {
+      const result = await list(`sort=${sort}&limit=2&page=${page}`);
+      expect(ids(result)).toEqual(all.slice((page - 1) * 2, page * 2));
+      expect(result.hasMore).toBe(page < 3);
+    }
+  }
+  expect(
+    (await s.app.inject({ url: "/api/sends?sort=invalid", headers: s.headers }))
+      .statusCode,
+  ).toBe(400);
 });
 
 const removeSend = (s: Setup, id: string, alsoDeleteFromDiscord = true) =>

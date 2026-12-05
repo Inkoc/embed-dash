@@ -974,9 +974,17 @@ export async function registerSends(
       );
       params.push(pattern, pattern, pattern, pattern, pattern, pattern);
     }
+    const order =
+      query.status === "scheduled"
+        ? "s.scheduled_at ASC, s.id ASC"
+        : query.sort === "oldest-sent"
+          ? "s.created_at ASC, s.id ASC"
+          : query.sort === "newest-sent"
+            ? "s.created_at DESC, s.id DESC"
+            : "COALESCE(s.last_edited_at, s.created_at) DESC, s.id DESC";
     const rows = sqlite
       .prepare(
-        `SELECT s.*, (SELECT count(*) FROM send_targets t WHERE t.send_id = s.id) AS channel_count, (SELECT count(*) FROM send_targets t WHERE t.send_id = s.id AND t.status = 'unknown') AS unknown_count, (SELECT count(*) FROM send_targets t WHERE t.send_id = s.id AND t.edit_status = 'failed' AND t.edit_error != 'MESSAGE_DELETED') AS update_failure_count FROM sends s WHERE ${conditions.join(" AND ")} ${query.status === "scheduled" ? "ORDER BY s.scheduled_at ASC, s.id ASC" : "ORDER BY s.created_at DESC, s.id DESC"} LIMIT ? OFFSET ?`,
+        `SELECT s.*, (SELECT count(*) FROM send_targets t WHERE t.send_id = s.id) AS channel_count, (SELECT count(*) FROM send_targets t WHERE t.send_id = s.id AND t.status = 'unknown') AS unknown_count, (SELECT count(*) FROM send_targets t WHERE t.send_id = s.id AND t.edit_status = 'failed' AND t.edit_error != 'MESSAGE_DELETED') AS update_failure_count FROM sends s WHERE ${conditions.join(" AND ")} ORDER BY ${order} LIMIT ? OFFSET ?`,
       )
       .all(...params, query.limit + 1, (query.page - 1) * query.limit) as {
       id: string;
