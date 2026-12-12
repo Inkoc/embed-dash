@@ -1,0 +1,134 @@
+/*
+ * The suggestions hang from the field's bottom edge over the tray, like a
+ * slip held against the page, so the toolbar and everything under it stay put
+ * while typing. Below the pinned bars, which keep their place above it.
+ */
+.anchor {
+  position: relative;
+  z-index: 4;
+  height: 0;
+}
+.list {
+  position: absolute;
+  inset-inline: 0;
+  top: var(--space-1);
+  overflow: hidden;
+  border: var(--rule-width) solid var(--rule-2);
+  border-radius: var(--radius-md);
+  background: var(--sheet);
+  box-shadow: var(--shadow-2);
+  animation: open var(--dur-base) var(--ease-out);
+}
+@keyframes open {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--space-1) * -1));
+  }
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: var(--rule-width) solid var(--rule);
+  background: var(--sheet-2);
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+}
+.head code {
+  font-family: var(--font-mono);
+  color: var(--ink);
+}
+.keys {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+/* the key caps are for keyboards; phones see only what was matched */
+@media (max-width: 40rem) {
+  .keys {
+    display: none;
+  }
+}
+
+.options {
+  margin: 0;
+  padding: var(--space-1);
+  list-style: none;
+}
+/*
+ * Stacked screens pin bars above and below, and the on-screen keyboard takes
+ * half of what is left, so the rows scroll inside the list; a part-shown last
+ * row says there are more.
+ */
+@media (max-width: 47em) {
+  .options {
+    max-height: min(calc(var(--tap) * 4.5), 30dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+}
+.option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background var(--dur-fast);
+}
+.option:hover {
+  background: var(--sheet-2);
+}
+/* the current suggestion: the accent wash, and the Enter cap that inserts it */
+.option[aria-selected="true"] {
+  background: var(--accent-wash);
+}
+.glyph {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--icon-md);
+  height: var(--icon-md);
+  font-size: var(--icon-md);
+  line-height: 1;
+  object-fit: contain;
+}
+/* the shortcode is what gets typed, so the name gives way to it first */
+.code {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: var(--text-label);
+  color: var(--ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.name {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.enter {
+  flex: none;
+  margin-left: auto;
+}
+
+.status {
+  display: flex;
+  align-items: center;
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  font-size: var(--text-label);
+  color: var(--ink-2);
+}
