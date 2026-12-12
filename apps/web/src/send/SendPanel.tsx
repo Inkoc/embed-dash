@@ -5,7 +5,7 @@ import { asAppError } from "../errors";
 import { newSendId, startSend } from "./sendApi";
 import { SchedulePicker, scheduleInstant } from "./SchedulePicker";
 import { date } from "../history/presentation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
   Clock,
@@ -59,17 +59,36 @@ const quietNouns: Record<PingKind, string> = {
 
 /**
  * Mentions that would reach nobody, each with its fix: turn the matching option
- * on, or move mentions out of an embed, where Discord never notifies.
+ * on, or move mentions out of an embed, where Discord never notifies. The fix
+ * button removes itself, so focus is handed on: to the option's checkbox in the
+ * tray, to the next fix or the send button in the confirmation.
  */
-export function MentionNotes() {
+function QuietMentionNotes({ where }: { where: "tray" | "dialog" }) {
   const { draft } = useDraft();
   const { pings, setPing } = useSending();
+  const box = useRef<HTMLDivElement>(null);
+  const fixed = useRef<PingKind | null>(null);
   const { quiet, embedOnly } = mentionNotes(draft, pings);
-  if (!quiet.length && !embedOnly) return null;
+  useEffect(() => {
+    const kind = fixed.current;
+    if (!kind) return;
+    fixed.current = null;
+    if (where === "tray") {
+      document
+        .querySelector<HTMLInputElement>(`[data-ping="${kind}"]`)
+        ?.focus();
+      return;
+    }
+    const next = box.current?.querySelector<HTMLButtonElement>("[data-fix]");
+    const buttons = box.current?.closest("dialog")?.querySelectorAll("button");
+    (next ?? buttons?.[buttons.length - 1])?.focus();
+  }, [pings, where]);
+  // Kept in the DOM when empty so the dialog can still be found from it.
+  if (!quiet.length && !embedOnly) return <span ref={box} hidden />;
   return (
-    <>
+    <div ref={box} className={styles.notes}>
       {quiet.map((kind) => (
-        <p key={kind} className={styles.warning} data-mention-note={kind}>
+        <p key={kind} className={styles.note} data-mention-note={kind}>
           <TriangleAlert aria-hidden="true" />
           <span>
             The message text mentions {quietNouns[kind]}, but{" "}
@@ -77,7 +96,11 @@ export function MentionNotes() {
             <button
               type="button"
               className={styles.fix}
-              onClick={() => setPing(kind, true)}
+              data-fix
+              onClick={() => {
+                fixed.current = kind;
+                setPing(kind, true);
+              }}
             >
               Turn on {pingLabels[kind].label}
             </button>
@@ -85,7 +108,7 @@ export function MentionNotes() {
         </p>
       ))}
       {embedOnly && (
-        <p className={styles.warning} data-mention-note="embed">
+        <p className={styles.note} data-mention-note="embed">
           <TriangleAlert aria-hidden="true" />
           <span>
             Discord never notifies from inside an embed. Put the mention in the
@@ -93,7 +116,7 @@ export function MentionNotes() {
           </span>
         </p>
       )}
-    </>
+    </div>
   );
 }
 
@@ -109,6 +132,7 @@ export function DeliveryOptions({ channels }: { channels: number }) {
             <label key={kind} className={styles.check}>
               <input
                 type="checkbox"
+                data-ping={kind}
                 checked={pings.includes(kind)}
                 onChange={(event) => setPing(kind, event.target.checked)}
               />
@@ -134,7 +158,7 @@ export function DeliveryOptions({ channels }: { channels: number }) {
           </p>
         )}
       </fieldset>
-      <MentionNotes />
+      <QuietMentionNotes where="tray" />
       <label className={styles.check}>
         <input
           type="checkbox"
@@ -496,6 +520,11 @@ export function SendControls({
     channels: entries.filter((entry) => entry.guild.id === id),
   }));
   const again = entries.filter((entry) => received.has(entry.channel.id));
+  const noEveryone = entries.filter((entry) =>
+    entry.channel.missing.includes("mentionEveryone"),
+  );
+  const notes = mentionNotes(draft, pings);
+  const mentionNeedsFix = notes.quiet.length > 0 || notes.embedOnly;
   return (
     <div
       className={styles.controls}
@@ -658,7 +687,7 @@ export function SendControls({
               </span>
             </p>
           )}
-          <MentionNotes />
+          <QuietMentionNotes where="dialog" />
           {pings.length > 0 ? (
             <p className={styles.warning}>
               <TriangleAlert aria-hidden="true" />
@@ -668,14 +697,20 @@ export function SendControls({
                   .map((kind) => pingLabels[kind].label.toLowerCase())
                   .join(", ")}
                 : anyone mentioned will be notified in every one of these
-                channels.
+                channels
+                {noEveryone.length > 0 && pings.includes("everyone")
+                  ? `, except @everyone and @here in ${noEveryone.map((entry) => `#${entry.channel.name}`).join(", ")}, where the bot can’t mention them`
+                  : ""}
+                .
               </span>
             </p>
           ) : (
-            <p className={styles.quietNote}>
-              <Check aria-hidden="true" />
-              Mentions won’t notify anyone.
-            </p>
+            !mentionNeedsFix && (
+              <p className={styles.quietNote}>
+                <Check aria-hidden="true" />
+                Mentions won’t notify anyone.
+              </p>
+            )
           )}
           {entries.some((e) => e.channel.kind === "forum") && (
             <div className={styles.due}>

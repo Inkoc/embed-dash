@@ -213,6 +213,7 @@
   --tray-accent: oklch(81% 0.11 181);
   --tray-on-accent: oklch(22% 0.04 225);
   --tray-danger: oklch(80% 0.12 27);
+  --tray-warn: oklch(82% 0.12 78);
   --shadow-1:
     0 1px 2px oklch(23% 0.03 250 / 0.06), 0 1px 1px oklch(23% 0.03 250 / 0.03);
   --shadow-2:
@@ -258,6 +259,7 @@
   --tray-accent: oklch(80% 0.115 181);
   --tray-on-accent: oklch(21% 0.04 225);
   --tray-danger: oklch(79% 0.12 27);
+  --tray-warn: oklch(82% 0.12 78);
   --shadow-1: 0 1px 2px oklch(0% 0 0 / 0.35);
   --shadow-2:
     0 1px 2px oklch(0% 0 0 / 0.3), 0 18px 36px -20px oklch(0% 0 0 / 0.75);

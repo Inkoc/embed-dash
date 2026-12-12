@@ -308,13 +308,15 @@ export function ComposeView() {
               }
               focusHint="Shown above the embeds in the channel."
             />
-            {mentionNotes(draft, []).embedOnly && (
-              <p className={styles.mentionNote} data-mention-note="embed">
-                <TriangleAlert aria-hidden="true" />
-                Discord never notifies from inside an embed. Put the mention in
-                the message text instead.
-              </p>
-            )}
+            <div role="status">
+              {mentionNotes(draft, []).embedOnly && (
+                <p className={styles.mentionNote} data-mention-note="embed">
+                  <TriangleAlert aria-hidden="true" />
+                  Discord never notifies from inside an embed. Put the mention
+                  in the message text instead.
+                </p>
+              )}
+            </div>
             {!editing && <DestinationFields />}
           </section>
           {draft.embeds.map((embed, index) => (

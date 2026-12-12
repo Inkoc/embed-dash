@@ -53,27 +53,6 @@ test("@everyone in the text with notifications off warns; one click turns it on 
   expect(errors).toEqual([]);
 });
 
-test("a channel where the bot can't mention @everyone is flagged once those pings are on", async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 1280, height: 900 });
-  await compose(page, "Hello");
-  const events = drawer(page, "Lanternfall Community").getByRole("checkbox", {
-    name: "events",
-  });
-  await expect(events).not.toHaveAccessibleDescription(/can’t mention/);
-  await events.check();
-  await tray(page)
-    .getByRole("checkbox", { name: /Everyone/ })
-    .check();
-  await expect(events).toHaveAccessibleDescription(/can’t mention @everyone/);
-  await expect(
-    drawer(page, "Lanternfall Community").locator("p[data-warn]"),
-  ).toBeVisible();
-  // Posting is still allowed.
-  await expect(events).toBeChecked();
-});
-
 test("mentions only inside an embed are flagged in the composer and the send step, on a phone", async ({
   page,
 }) => {

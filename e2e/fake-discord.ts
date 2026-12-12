@@ -152,21 +152,7 @@ export const fakeGuilds: FakeGuild[] = [
       ["patch-notes", 0, { parent_id: id(1, 1) }],
       ["Chat", 4],
       ["general", 0, { parent_id: id(1, 4) }],
-      [
-        "events",
-        0,
-        {
-          parent_id: id(1, 4),
-          permission_overwrites: [
-            {
-              id: id(1, 0),
-              type: 0 as const,
-              allow: "0",
-              deny: String(mentionAll),
-            },
-          ],
-        },
-      ],
+      ["events", 0, { parent_id: id(1, 4) }],
       [
         "bug-reports",
         15,

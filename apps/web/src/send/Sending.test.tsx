@@ -1353,6 +1353,7 @@ test("a mention in the text whose option is off says so, and one click turns the
   expect(notes.queryByText(/mentions roles/)).toBeNull();
   fireEvent.click(notes.getByRole("button", { name: "Turn on Everyone" }));
   expect(notes.getByRole("checkbox", { name: /Everyone/ })).toBeChecked();
+  expect(notes.getByRole("checkbox", { name: /Everyone/ })).toHaveFocus();
   expect(notes.queryByText(/mentions @everyone or @here/)).toBeNull();
   // The one that is still off keeps its note.
   expect(notes.getByText(/mentions people/)).toBeVisible();
@@ -1367,10 +1368,37 @@ test("the confirmation repeats the quiet-mention note", async () => {
   );
   const dialog = await screen.findByRole("dialog");
   expect(dialog).toHaveTextContent("mentions roles");
+  expect(dialog).not.toHaveTextContent("Mentions won’t notify anyone.");
   fireEvent.click(
     within(dialog).getByRole("button", { name: "Turn on Roles" }),
   );
   expect(dialog).not.toHaveTextContent("mentions roles");
+  // The fix button is gone, so focus goes on to Send rather than out of the dialog.
+  expect(
+    within(dialog).getByRole("button", { name: "Send to 3 channels" }),
+  ).toHaveFocus();
+});
+
+test("the confirmation moves focus to the next fix, and names channels where @everyone can't notify", async () => {
+  draftWith({ content: "<@100000000000000001> <@&200000000000000002>" });
+  renderSend();
+  await tickAll();
+  fireEvent.click(
+    within(tray()).getByRole("button", { name: "Send to 3 channels" }),
+  );
+  const dialog = await screen.findByRole("dialog");
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Turn on People" }),
+  );
+  expect(
+    within(dialog).getByRole("button", { name: "Turn on Roles" }),
+  ).toHaveFocus();
+  fireEvent.click(
+    within(options()).getByRole("checkbox", { name: /Everyone/ }),
+  );
+  expect(dialog).toHaveTextContent(
+    "except @everyone and @here in #news, where the bot can’t mention them",
+  );
 });
 
 test("mentions only inside an embed are flagged: Discord never notifies from there", async () => {

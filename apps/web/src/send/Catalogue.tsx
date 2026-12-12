@@ -44,7 +44,7 @@ const receivedLabel: Record<Received, string> = {
 };
 
 const everyoneWarning =
-  "Bot can’t mention @everyone or @here in this channel. It still posts, but notifies nobody";
+  "Bot can’t mention @everyone or @here here, so those pings won’t notify. The message still posts.";
 
 export const drawerId = (guildId: string) => `drawer-${guildId}`;
 
@@ -59,7 +59,7 @@ interface Props {
   /** Channels that already have the message being sent, or may have it. */
   received: ReadonlyMap<string, Received>;
   /** @everyone and @here will notify, so channels where the bot can't mention them are flagged. */
-  everyonePings?: boolean;
+  everyonePings: boolean;
   onTick: (channel: GuildChannel, on: boolean, row: HTMLElement) => void;
   onTickMany: (ids: string[], on: boolean) => void;
   onLeaveTop: () => void;
@@ -79,7 +79,7 @@ export function Catalogue({
   onToggleCollapsed,
   locked,
   received,
-  everyonePings = false,
+  everyonePings,
   onTick,
   onTickMany,
   onLeaveTop,
@@ -362,7 +362,10 @@ const Row = memo(function Row({
   const reason = blockedReason(channel);
   const noFiles = !reason && channel.missing.includes("attachFiles");
   const noEveryone =
-    !reason && everyonePings && channel.missing.includes("mentionEveryone");
+    !reason &&
+    on &&
+    everyonePings &&
+    channel.missing.includes("mentionEveryone");
   const id = `ch-${channel.id}`;
   return (
     <li
