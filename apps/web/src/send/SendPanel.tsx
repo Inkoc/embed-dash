@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import type { Session } from "../shell/SessionGate";
-import { toMessage } from "../compose/draft";
+import { toMessage, useDraft } from "../compose/draft";
 import { asAppError } from "../errors";
 import { newSendId, startSend } from "./sendApi";
 import { SchedulePicker, scheduleInstant } from "./SchedulePicker";
@@ -40,6 +40,7 @@ import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { FailureDetail } from "../ui/FailureDetail";
 import { useSending, usePublicationUpdate, type Received } from "./sending";
 import { deliveryPayload } from "./delivery";
+import { mentionNotes } from "../compose/mentions";
 import { messageSummary, plural, progress, tally } from "./summary";
 import type { TrayEntry } from "./Tray";
 import styles from "./SendPanel.module.css";
@@ -49,6 +50,52 @@ const pingLabels: Record<PingKind, { label: string; hint: string }> = {
   roles: { label: "Roles", hint: "@role mentions" },
   everyone: { label: "Everyone", hint: "@everyone and @here" },
 };
+
+const quietNouns: Record<PingKind, string> = {
+  users: "people",
+  roles: "roles",
+  everyone: "@everyone or @here",
+};
+
+/**
+ * Mentions that would reach nobody, each with its fix: turn the matching option
+ * on, or move mentions out of an embed, where Discord never notifies.
+ */
+export function MentionNotes() {
+  const { draft } = useDraft();
+  const { pings, setPing } = useSending();
+  const { quiet, embedOnly } = mentionNotes(draft, pings);
+  if (!quiet.length && !embedOnly) return null;
+  return (
+    <>
+      {quiet.map((kind) => (
+        <p key={kind} className={styles.warning} data-mention-note={kind}>
+          <TriangleAlert aria-hidden="true" />
+          <span>
+            The message text mentions {quietNouns[kind]}, but{" "}
+            {pingLabels[kind].label} is off, so it notifies nobody.{" "}
+            <button
+              type="button"
+              className={styles.fix}
+              onClick={() => setPing(kind, true)}
+            >
+              Turn on {pingLabels[kind].label}
+            </button>
+          </span>
+        </p>
+      ))}
+      {embedOnly && (
+        <p className={styles.warning} data-mention-note="embed">
+          <TriangleAlert aria-hidden="true" />
+          <span>
+            Discord never notifies from inside an embed. Put the mention in the
+            message text instead.
+          </span>
+        </p>
+      )}
+    </>
+  );
+}
 
 /** Per-send delivery choices. Both start off: mentions show but don't notify, and the push goes out. */
 export function DeliveryOptions({ channels }: { channels: number }) {
@@ -87,6 +134,7 @@ export function DeliveryOptions({ channels }: { channels: number }) {
           </p>
         )}
       </fieldset>
+      <MentionNotes />
       <label className={styles.check}>
         <input
           type="checkbox"
@@ -610,6 +658,7 @@ export function SendControls({
               </span>
             </p>
           )}
+          <MentionNotes />
           {pings.length > 0 ? (
             <p className={styles.warning}>
               <TriangleAlert aria-hidden="true" />

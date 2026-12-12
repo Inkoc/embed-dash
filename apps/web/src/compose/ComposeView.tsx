@@ -15,6 +15,7 @@ import {
   Plus,
   Smartphone,
   BookOpen,
+  TriangleAlert,
 } from "lucide-react";
 import {
   discordLimits,
@@ -47,6 +48,7 @@ import {
 import { useEditorState } from "./editorState";
 import { EmbedEditor } from "./EmbedEditor";
 import { DestinationFields } from "../send/DestinationFields";
+import { mentionNotes } from "./mentions";
 import { TextControl } from "./TextControl";
 import { stackedQuery, usePreviewWidth } from "./usePreviewWidth";
 import styles from "./ComposeView.module.css";
@@ -306,6 +308,13 @@ export function ComposeView() {
               }
               focusHint="Shown above the embeds in the channel."
             />
+            {mentionNotes(draft, []).embedOnly && (
+              <p className={styles.mentionNote} data-mention-note="embed">
+                <TriangleAlert aria-hidden="true" />
+                Discord never notifies from inside an embed. Put the mention in
+                the message text instead.
+              </p>
+            )}
             {!editing && <DestinationFields />}
           </section>
           {draft.embeds.map((embed, index) => (

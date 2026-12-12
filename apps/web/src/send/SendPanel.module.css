@@ -126,6 +126,20 @@
   color: var(--tray-danger);
 }
 
+.fix {
+  display: block;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-label);
+  text-decoration: underline;
+  text-decoration-thickness: var(--rule-width);
+  cursor: pointer;
+}
+
 /* the draft's problems, each with a way to its field */
 .blocked {
   display: grid;

@@ -38,7 +38,12 @@ const guilds: GuildsResponse = {
       mainChannelId: "10",
       channels: [
         { id: "10", name: "general", kind: "text", missing: [] },
-        { id: "11", name: "news", kind: "announcement", missing: [] },
+        {
+          id: "11",
+          name: "news",
+          kind: "announcement",
+          missing: ["mentionEveryone"],
+        },
       ],
     } satisfies Guild,
     {
@@ -1320,3 +1325,83 @@ test.each([
       ).toBeChecked();
   },
 );
+
+// The confirmation dialog sits in the tray's markup too, so the live options are picked out.
+const options = () =>
+  tray().querySelector<HTMLElement>("[data-delivery-options]")!;
+
+const embedWith = (description: string) => ({
+  color: "",
+  title: "",
+  url: "",
+  description,
+  author: { name: "", url: "", iconUrl: "" },
+  fields: [],
+  image: "",
+  thumbnail: "",
+  footer: { text: "", iconUrl: "" },
+  timestamp: "",
+});
+
+test("a mention in the text whose option is off says so, and one click turns the option on", async () => {
+  draftWith({ content: "Patch day, @everyone and <@100000000000000001>" });
+  renderSend();
+  await tickAll();
+  const notes = within(options());
+  expect(notes.getByText(/mentions @everyone or @here/)).toBeVisible();
+  expect(notes.getByText(/mentions people/)).toBeVisible();
+  expect(notes.queryByText(/mentions roles/)).toBeNull();
+  fireEvent.click(notes.getByRole("button", { name: "Turn on Everyone" }));
+  expect(notes.getByRole("checkbox", { name: /Everyone/ })).toBeChecked();
+  expect(notes.queryByText(/mentions @everyone or @here/)).toBeNull();
+  // The one that is still off keeps its note.
+  expect(notes.getByText(/mentions people/)).toBeVisible();
+});
+
+test("the confirmation repeats the quiet-mention note", async () => {
+  draftWith({ content: "Hello <@&200000000000000002>" });
+  renderSend();
+  await tickAll();
+  fireEvent.click(
+    within(tray()).getByRole("button", { name: "Send to 3 channels" }),
+  );
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog).toHaveTextContent("mentions roles");
+  fireEvent.click(
+    within(dialog).getByRole("button", { name: "Turn on Roles" }),
+  );
+  expect(dialog).not.toHaveTextContent("mentions roles");
+});
+
+test("mentions only inside an embed are flagged: Discord never notifies from there", async () => {
+  draftWith({ embeds: [embedWith("<@100000000000000001> welcome")] });
+  renderSend();
+  await tickAll();
+  expect(
+    within(options()).getByText(/never notifies from inside an embed/),
+  ).toBeVisible();
+  cleanup();
+  draftWith({
+    content: "<@100000000000000001>",
+    embeds: [embedWith("<@100000000000000001> welcome")],
+  });
+  renderSend();
+  await tickAll();
+  expect(
+    within(options()).queryByText(/never notifies from inside an embed/),
+  ).toBeNull();
+});
+
+test("with @everyone notifications on, a channel where the bot can't mention it is flagged in the picker", async () => {
+  draftWith({ content: "hi" });
+  renderSend();
+  await tickAll();
+  const news = await screen.findByRole("checkbox", { name: "news" });
+  expect(news).not.toHaveAccessibleDescription(/can’t mention @everyone/);
+  fireEvent.click(within(tray()).getByRole("checkbox", { name: /Everyone/ }));
+  expect(news).toHaveAccessibleDescription(/can’t mention @everyone/);
+  expect(news).toBeChecked();
+  expect(
+    screen.getByRole("checkbox", { name: "general" }),
+  ).not.toHaveAccessibleDescription(/can’t mention @everyone/);
+});

@@ -551,7 +551,8 @@ export function validateMessage(
 /**
  * The permissions the bot needs in a channel, in the order a missing one is
  * reported: without View Channel the others don't matter. Attach Files only
- * matters for messages with uploads, so it never blocks posting on its own.
+ * matters for messages with uploads, and Mention Everyone only for pings, so
+ * neither blocks posting on its own.
  */
 export const channelPermissions = [
   { key: "viewChannel", label: "View Channel", bit: 1n << 10n, required: true },
@@ -566,6 +567,12 @@ export const channelPermissions = [
     key: "attachFiles",
     label: "Attach Files",
     bit: 1n << 15n,
+    required: false,
+  },
+  {
+    key: "mentionEveryone",
+    label: "Mention @everyone, @here and All Roles",
+    bit: 1n << 17n,
     required: false,
   },
 ] as const;

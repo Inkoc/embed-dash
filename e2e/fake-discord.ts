@@ -84,7 +84,8 @@ const view = 1 << 10;
 const send = 1 << 11;
 const embed = 1 << 14;
 const attach = 1 << 15;
-const posting = String(view | send | embed | attach);
+const mentionAll = 1 << 17;
+const posting = String(view | send | embed | attach | mentionAll);
 
 interface FakeChannel {
   id: string;
@@ -150,7 +151,21 @@ export const fakeGuilds: FakeGuild[] = [
       ["patch-notes", 0, { parent_id: id(1, 1) }],
       ["Chat", 4],
       ["general", 0, { parent_id: id(1, 4) }],
-      ["events", 0, { parent_id: id(1, 4) }],
+      [
+        "events",
+        0,
+        {
+          parent_id: id(1, 4),
+          permission_overwrites: [
+            {
+              id: id(1, 0),
+              type: 0 as const,
+              allow: "0",
+              deny: String(mentionAll),
+            },
+          ],
+        },
+      ],
       [
         "bug-reports",
         15,
