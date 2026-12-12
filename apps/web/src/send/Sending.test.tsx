@@ -1373,10 +1373,14 @@ test("the confirmation repeats the quiet-mention note", async () => {
     within(dialog).getByRole("button", { name: "Turn on Roles" }),
   );
   expect(dialog).not.toHaveTextContent("mentions roles");
-  // The fix button is gone, so focus goes on to Send rather than out of the dialog.
-  expect(
-    within(dialog).getByRole("button", { name: "Send to 3 channels" }),
-  ).toHaveFocus();
+  // The fix button is gone, so focus goes to Cancel, not Send: pings can't be
+  // undone, and a repeated Enter must not send them.
+  const cancel = within(dialog).getByRole("button", { name: "Cancel" });
+  expect(cancel).toHaveFocus();
+  const before = calls.filter((c) => c.url === "/api/sends").length;
+  // Enter activates whatever has focus.
+  fireEvent.click(document.activeElement!);
+  expect(calls.filter((c) => c.url === "/api/sends").length).toBe(before);
 });
 
 test("the confirmation moves focus to the next fix, and names channels where @everyone can't notify", async () => {

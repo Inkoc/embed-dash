@@ -9,6 +9,12 @@ import { written, toMessage, type Draft } from "../compose/draft";
 export const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
 
+/** The first few names, then a count, so a long list stays one line. */
+export const listed = (names: string[], shown = 3) =>
+  names.length <= shown + 1
+    ? names.join(", ")
+    : `${names.slice(0, shown).join(", ")} and ${names.length - shown} more`;
+
 const excerpt = (text: string, max = 80) => {
   const line = text.trim().split("\n")[0] ?? "";
   return line.length > max ? `${line.slice(0, max).trimEnd()}…` : line;

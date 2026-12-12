@@ -41,7 +41,7 @@ import { FailureDetail } from "../ui/FailureDetail";
 import { useSending, usePublicationUpdate, type Received } from "./sending";
 import { deliveryPayload } from "./delivery";
 import { mentionNotes } from "../compose/mentions";
-import { messageSummary, plural, progress, tally } from "./summary";
+import { listed, messageSummary, plural, progress, tally } from "./summary";
 import type { TrayEntry } from "./Tray";
 import styles from "./SendPanel.module.css";
 
@@ -80,8 +80,11 @@ function QuietMentionNotes({ where }: { where: "tray" | "dialog" }) {
       return;
     }
     const next = box.current?.querySelector<HTMLButtonElement>("[data-fix]");
-    const buttons = box.current?.closest("dialog")?.querySelectorAll("button");
-    (next ?? buttons?.[buttons.length - 1])?.focus();
+    // Cancel, not Send: pings can't be undone, so a repeated Enter must not send them.
+    const cancel = box.current
+      ?.closest("dialog")
+      ?.querySelector<HTMLButtonElement>("[data-dialog-cancel]");
+    (next ?? cancel)?.focus();
   }, [pings, where]);
   // Kept in the DOM when empty so the dialog can still be found from it.
   if (!quiet.length && !embedOnly) return <span ref={box} hidden />;
@@ -699,7 +702,7 @@ export function SendControls({
                 : anyone mentioned will be notified in every one of these
                 channels
                 {noEveryone.length > 0 && pings.includes("everyone")
-                  ? `, except @everyone and @here in ${noEveryone.map((entry) => `#${entry.channel.name}`).join(", ")}, where the bot can’t mention them`
+                  ? `, except @everyone and @here in ${listed(noEveryone.map((entry) => `#${entry.channel.name}`))}, where the bot can’t mention them`
                   : ""}
                 .
               </span>

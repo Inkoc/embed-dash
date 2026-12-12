@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { emptyEmbed, messageDraftSchema } from "@embed-dash/shared";
 import { withIds } from "../compose/draft";
-import { messageSummary } from "./summary";
+import { listed, messageSummary } from "./summary";
 import { messageSummary as templateSummary } from "../templates/summary";
 
 test("button-only messages have descriptive Send and template summaries", () => {
@@ -85,5 +85,12 @@ test("template summaries capitalise text and keep embed fields together before f
   });
   expect(templateSummary(message)).toBe(
     "1 embed · 1 field · 1 file · 1 button",
+  );
+});
+
+test("a long list of names is cut to the first few and a count", () => {
+  expect(listed(["#a", "#b", "#c", "#d"])).toBe("#a, #b, #c, #d");
+  expect(listed(["#a", "#b", "#c", "#d", "#e", "#f"])).toBe(
+    "#a, #b, #c and 3 more",
   );
 });
