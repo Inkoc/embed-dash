@@ -15,6 +15,7 @@ import {
 export type Action =
   | "connect-bot"
   | "load-servers"
+  | "load-emoji"
   | "load-history"
   | "load-templates"
   | "save-template"
@@ -39,6 +40,7 @@ export type Action =
 const lead: Record<Action, string> = {
   "connect-bot": "Not connected",
   "load-servers": "Couldn’t load servers",
+  "load-emoji": "Couldn’t load server emoji",
   "load-history": "Couldn’t load history",
   "load-templates": "Couldn’t load templates",
   "save-template": "Couldn’t save the template",

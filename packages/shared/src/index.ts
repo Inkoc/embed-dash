@@ -632,6 +632,28 @@ export const guildsResponseSchema = z.object({
 });
 export type GuildsResponse = z.infer<typeof guildsResponseSchema>;
 
+/** A server's own emoji, written in text as `<:name:id>` or, animated, `<a:name:id>`. */
+export const customEmojiSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  animated: z.boolean(),
+});
+export type CustomEmoji = z.infer<typeof customEmojiSchema>;
+
+export const emojiResponseSchema = z.object({
+  /** Servers with at least one usable custom emoji, in the guild listing's order. */
+  servers: z.array(
+    z.object({
+      id: z.string().min(1),
+      name: z.string(),
+      iconUrl: z.url().nullable(),
+      emoji: z.array(customEmojiSchema),
+    }),
+  ),
+  fetchedAt: z.iso.datetime(),
+});
+export type EmojiResponse = z.infer<typeof emojiResponseSchema>;
+
 export function canPost(channel: Pick<GuildChannel, "missing">): boolean {
   return !channel.missing.some(
     (key) => channelPermissions.find((p) => p.key === key)?.required,

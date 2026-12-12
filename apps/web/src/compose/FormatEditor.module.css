@@ -247,7 +247,7 @@
   .readout {
     display: none;
   }
-  .trayInner:has(.panel) {
+  .trayInner:has(> [role="group"]) {
     flex-wrap: wrap;
   }
 }

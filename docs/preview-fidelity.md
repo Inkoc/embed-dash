@@ -33,7 +33,7 @@ Discord publishes the grammar for messages but no per-field matrix for embeds (i
 
 ### Formatting tools per part
 
-The composer offers a part only the formatting it renders. Message text, the description and field values get the full toolbar (styles, link, code block, quote, list, heading, mention, timestamp). The title and field names get a compact toolbar with just the inline styles: bold, italic, underline, strikethrough, inline code and spoiler, with Ctrl/⌘ + B, I and U. Spoiler is the one assumed style among them: no client check confirms that Discord hides it in a title or field name, so the preview's spoiler bar there is our expectation, not a confirmed match. If Discord doesn't render it, readers see the `||` markers as typed. Custom emoji and timestamps also render there, but have no button; typing them still works. Author name, footer text and button labels get no toolbar.
+The composer offers a part only the formatting it renders. Message text, the description and field values get the full toolbar (styles, link, code block, quote, list, heading, mention, timestamp, emoji). The title and field names get a compact toolbar with just the inline styles: bold, italic, underline, strikethrough, inline code, spoiler and emoji, with Ctrl/⌘ + B, I and U. Spoiler is the one assumed style among them: no client check confirms that Discord hides it in a title or field name, so the preview's spoiler bar there is our expectation, not a confirmed match. If Discord doesn't render it, readers see the `||` markers as typed. Emoji render in both, so both toolbars end with an Emoji picker that inserts the character for a Unicode emoji and `<:name:id>` or `<a:name:id>` for a server's custom emoji. Timestamps also render in the title and field names but have no button there; typing them still works. Author name, footer text and button labels get no toolbar.
 
 ## Fixtures
 
@@ -67,6 +67,7 @@ Expected output is the markup the preview renders, without class names. `ID` sta
 | rich-mentions | `<@ID> <@!ID> <@&ID> <#ID> @everyone @here` | mention chips: "@unknown-user" twice, "@deleted-role", "#unknown", "@everyone", "@here" | documented (syntax); assumed (labels, see below) |
 | rich-short-id | `<@123>` | shown as typed (IDs are 17 to 20 digits) | documented |
 | rich-emoji | `<:wave:ID> <a:dance:ID>` | Discord's CDN images, the animated one requested animated | documented |
+| rich-emoji-short-name | `<:a:ID> <a:b:ID>` | the emoji images: any name of 1 to 32 characters renders, though the parser package asks for 2 or more | observed |
 | rich-unicode-emoji | `ship it 🚀 :rocket:` | the emoji character; `:rocket:` stays as typed | observed (bots' shortcodes aren't converted) |
 | rich-escape | `\*not italic\*` | literal asterisks | documented |
 | rich-command | `</help:ID>` | shown as typed | not covered, see differences |
@@ -85,6 +86,7 @@ Expected output is the markup the preview renders, without class names. `ID` sta
 | inline-mention | `<@ID> <#ID>` | shown as typed | observed |
 | inline-blocks | `# Not a heading` / `> not a quote` / `- not a list` | shown as typed, line by line | observed |
 | inline-emoji | `<:wave:ID>` | the emoji image | observed |
+| inline-emoji-short-name | `<:a:ID>` | the emoji image | observed |
 
 ### Author name and footer text (`plain`)
 

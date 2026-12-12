@@ -16,6 +16,8 @@ import {
   mainChannelId,
   type BotIdentity,
   type ChannelKind,
+  type CustomEmoji,
+  type EmojiResponse,
   type Guild,
   type GuildChannel,
   type GuildsResponse,
@@ -45,6 +47,12 @@ export interface StoredAttachment {
   uploadId: string;
   id: string;
   filename: string;
+}
+
+/** One guild listing answers both the server catalogue and the emoji picker. */
+interface Listing {
+  guilds: GuildsResponse;
+  emoji: EmojiResponse;
 }
 
 export interface MessageFile {
@@ -85,6 +93,8 @@ export function createDiscord(
   /** Discord's message object, as it answered; needs Read Message History. */
   getMessage: (channelId: string, messageId: string) => Promise<unknown>;
   listGuilds: (options?: { refresh?: boolean }) => Promise<GuildsResponse>;
+  /** Each server's custom emoji, from the same cached listing as listGuilds. */
+  listEmoji: () => Promise<EmojiResponse>;
   /** Posts a message, with files as multipart `files[n]` beside `payload_json`; resolves to its ID. */
   createMessage: (
     channelId: string,
@@ -144,7 +154,7 @@ export function createDiscord(
     });
   }
 
-  async function fetchGuilds(): Promise<GuildsResponse> {
+  async function fetchGuilds(): Promise<Listing> {
     const api = client(listing);
     const bot = (await api.get(Routes.user())) as RESTGetAPICurrentUserResult;
     const partials: RESTAPIPartialCurrentUserGuild[] = [];
@@ -158,7 +168,7 @@ export function createDiscord(
       if (page.length < guildPageSize) break;
       after = page.at(-1)!.id;
     }
-    const guilds: (Guild | undefined)[] = new Array(partials.length);
+    const guilds: (Listed | undefined)[] = new Array(partials.length);
     // Filled by index so both lists keep Discord's order whatever finishes first.
     const unavailable: (GuildsResponse["unavailable"][number] | undefined)[] =
       new Array(partials.length);
@@ -184,18 +194,33 @@ export function createDiscord(
       }
     };
     await Promise.all(Array.from({ length: guildConcurrency }, worker));
+    const listed = guilds.filter((entry) => entry !== undefined);
+    const fetchedAt = new Date().toISOString();
     return {
-      guilds: guilds.filter((guild) => guild !== undefined),
-      unavailable: unavailable.filter((entry) => entry !== undefined),
-      fetchedAt: new Date().toISOString(),
+      guilds: {
+        guilds: listed.map((entry) => entry.guild),
+        unavailable: unavailable.filter((entry) => entry !== undefined),
+        fetchedAt,
+      },
+      emoji: {
+        servers: listed
+          .filter((entry) => entry.emoji.length > 0)
+          .map(({ guild, emoji }) => ({
+            id: guild.id,
+            name: guild.name,
+            iconUrl: guild.iconUrl,
+            emoji,
+          })),
+        fetchedAt,
+      },
     };
   }
 
   // One listing at a time, shared by every caller, refresh or not. The cached
   // result is kept when a refresh fails and expires a minute after it arrived.
-  let cached: { at: number; value: GuildsResponse } | undefined;
-  let inFlight: Promise<GuildsResponse> | undefined;
-  function listGuilds({ refresh = false } = {}) {
+  let cached: { at: number; value: Listing } | undefined;
+  let inFlight: Promise<Listing> | undefined;
+  function loadListing({ refresh = false } = {}) {
     // A fresh list answers a plain read even while a refresh runs, so that
     // read can't inherit the refresh's failure.
     if (cached && !refresh && Date.now() - cached.at <= cacheMs)
@@ -211,6 +236,9 @@ export function createDiscord(
       });
     return inFlight;
   }
+  const listGuilds = async (options?: { refresh?: boolean }) =>
+    (await loadListing(options)).guilds;
+  const listEmoji = async () => (await loadListing()).emoji;
 
   async function post(
     channelId: string,
@@ -337,6 +365,7 @@ export function createDiscord(
     getChannel,
     getMessage,
     listGuilds,
+    listEmoji,
     createMessage,
     editMessage,
     createForum,
@@ -344,11 +373,16 @@ export function createDiscord(
   };
 }
 
+interface Listed {
+  guild: Guild;
+  emoji: CustomEmoji[];
+}
+
 async function fetchGuild(
   api: REST,
   guildId: string,
   botId: string,
-): Promise<Guild> {
+): Promise<Listed> {
   const [guild, member, channels] = (await Promise.all([
     api.get(Routes.guild(guildId)),
     api.get(Routes.guildMember(guildId, botId)),
@@ -411,13 +445,22 @@ async function fetchGuild(
     ];
   });
   return {
-    id: guild.id,
-    name: guild.name,
-    iconUrl: guild.icon
-      ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=64`
-      : null,
-    channels: listed,
-    mainChannelId: mainChannelId(listed, guild.system_channel_id),
+    guild: {
+      id: guild.id,
+      name: guild.name,
+      iconUrl: guild.icon
+        ? `https://cdn.discordapp.com/icons/${guild.id}/${guild.icon}.png?size=64`
+        : null,
+      channels: listed,
+      mainChannelId: mainChannelId(listed, guild.system_channel_id),
+    },
+    // The guild object already carries its emoji, so the picker costs no extra
+    // requests. One that lost its boost tier slot is unavailable and can't be used.
+    emoji: (guild.emojis ?? []).flatMap((emoji) =>
+      emoji.id && emoji.name && emoji.available !== false
+        ? [{ id: emoji.id, name: emoji.name, animated: !!emoji.animated }]
+        : [],
+    ),
   };
 }
 
