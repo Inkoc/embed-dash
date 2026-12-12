@@ -77,7 +77,7 @@ const upstream = createServer((req, res) => {
       roles: [
         {
           id: guildId,
-          permissions: String((1 << 10) | (1 << 11) | (1 << 14)),
+          permissions: String((1 << 10) | (1 << 11) | (1 << 14) | (1 << 17)),
         },
       ],
     });

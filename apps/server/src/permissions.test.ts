@@ -6,9 +6,16 @@ import {
   type PermissionContext,
 } from "./permissions.js";
 
-const { ViewChannel, SendMessages, EmbedLinks, AttachFiles, Administrator } =
-  PermissionFlagsBits;
-const posting = ViewChannel | SendMessages | EmbedLinks | AttachFiles;
+const {
+  ViewChannel,
+  SendMessages,
+  EmbedLinks,
+  AttachFiles,
+  MentionEveryone,
+  Administrator,
+} = PermissionFlagsBits;
+const posting =
+  ViewChannel | SendMessages | EmbedLinks | AttachFiles | MentionEveryone;
 const guildId = "100";
 const botId = "200";
 const context = (
@@ -55,7 +62,7 @@ test("base permissions combine @everyone with the member's roles", () => {
   ]);
   expect(
     missingPermissions(context(ViewChannel, { "1": SendMessages }), []),
-  ).toEqual(["embedLinks", "attachFiles"]);
+  ).toEqual(["embedLinks", "attachFiles", "mentionEveryone"]);
   expect(missingPermissions(context(posting), [])).toEqual([]);
   expect(missingPermissions(context(0n), [])).toEqual(["viewChannel"]);
 });
@@ -117,4 +124,14 @@ test("forum starters and own-message publication use Send Messages without threa
   expect(
     missingPermissions(context(posting), [member(0n, SendMessages)]),
   ).toEqual(["sendMessages"]);
+});
+
+test("Mention Everyone is reported alone when it is the only thing missing, and a channel overwrite can restore it", () => {
+  const bits = posting & ~MentionEveryone;
+  expect(missingPermissions(context(bits), [])).toEqual(["mentionEveryone"]);
+  expect(
+    missingPermissions(context(bits, { "1": 0n }), [
+      role("1", MentionEveryone),
+    ]),
+  ).toEqual([]);
 });

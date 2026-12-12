@@ -1,11 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query";
 import type { Session } from "../shell/SessionGate";
-import { toMessage } from "../compose/draft";
+import { toMessage, useDraft } from "../compose/draft";
 import { asAppError } from "../errors";
 import { newSendId, startSend } from "./sendApi";
 import { SchedulePicker, scheduleInstant } from "./SchedulePicker";
 import { date } from "../history/presentation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
   Clock,
@@ -40,7 +40,8 @@ import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { FailureDetail } from "../ui/FailureDetail";
 import { useSending, usePublicationUpdate, type Received } from "./sending";
 import { deliveryPayload } from "./delivery";
-import { messageSummary, plural, progress, tally } from "./summary";
+import { mentionNotes } from "../compose/mentions";
+import { listed, messageSummary, plural, progress, tally } from "./summary";
 import type { TrayEntry } from "./Tray";
 import styles from "./SendPanel.module.css";
 
@@ -49,6 +50,78 @@ const pingLabels: Record<PingKind, { label: string; hint: string }> = {
   roles: { label: "Roles", hint: "@role mentions" },
   everyone: { label: "Everyone", hint: "@everyone and @here" },
 };
+
+const quietNouns: Record<PingKind, string> = {
+  users: "people",
+  roles: "roles",
+  everyone: "@everyone or @here",
+};
+
+/**
+ * Mentions that would reach nobody, each with its fix: turn the matching option
+ * on, or move mentions out of an embed, where Discord never notifies. The fix
+ * button removes itself, so focus is handed on: to the option's checkbox in the
+ * tray, to the next fix or the send button in the confirmation.
+ */
+function QuietMentionNotes({ where }: { where: "tray" | "dialog" }) {
+  const { draft } = useDraft();
+  const { pings, setPing } = useSending();
+  const box = useRef<HTMLDivElement>(null);
+  const fixed = useRef<PingKind | null>(null);
+  const { quiet, embedOnly } = mentionNotes(draft, pings);
+  useEffect(() => {
+    const kind = fixed.current;
+    if (!kind) return;
+    fixed.current = null;
+    if (where === "tray") {
+      document
+        .querySelector<HTMLInputElement>(`[data-ping="${kind}"]`)
+        ?.focus();
+      return;
+    }
+    const next = box.current?.querySelector<HTMLButtonElement>("[data-fix]");
+    // Cancel, not Send: pings can't be undone, so a repeated Enter must not send them.
+    const cancel = box.current
+      ?.closest("dialog")
+      ?.querySelector<HTMLButtonElement>("[data-dialog-cancel]");
+    (next ?? cancel)?.focus();
+  }, [pings, where]);
+  // Kept in the DOM when empty so the dialog can still be found from it.
+  if (!quiet.length && !embedOnly) return <span ref={box} hidden />;
+  return (
+    <div ref={box} className={styles.notes}>
+      {quiet.map((kind) => (
+        <p key={kind} className={styles.note} data-mention-note={kind}>
+          <TriangleAlert aria-hidden="true" />
+          <span>
+            The message text mentions {quietNouns[kind]}, but{" "}
+            {pingLabels[kind].label} is off, so it notifies nobody.{" "}
+            <button
+              type="button"
+              className={styles.fix}
+              data-fix
+              onClick={() => {
+                fixed.current = kind;
+                setPing(kind, true);
+              }}
+            >
+              Turn on {pingLabels[kind].label}
+            </button>
+          </span>
+        </p>
+      ))}
+      {embedOnly && (
+        <p className={styles.note} data-mention-note="embed">
+          <TriangleAlert aria-hidden="true" />
+          <span>
+            Discord never notifies from inside an embed. Put the mention in the
+            message text instead.
+          </span>
+        </p>
+      )}
+    </div>
+  );
+}
 
 /** Per-send delivery choices. Both start off: mentions show but don't notify, and the push goes out. */
 export function DeliveryOptions({ channels }: { channels: number }) {
@@ -62,6 +135,7 @@ export function DeliveryOptions({ channels }: { channels: number }) {
             <label key={kind} className={styles.check}>
               <input
                 type="checkbox"
+                data-ping={kind}
                 checked={pings.includes(kind)}
                 onChange={(event) => setPing(kind, event.target.checked)}
               />
@@ -87,6 +161,7 @@ export function DeliveryOptions({ channels }: { channels: number }) {
           </p>
         )}
       </fieldset>
+      <QuietMentionNotes where="tray" />
       <label className={styles.check}>
         <input
           type="checkbox"
@@ -448,6 +523,11 @@ export function SendControls({
     channels: entries.filter((entry) => entry.guild.id === id),
   }));
   const again = entries.filter((entry) => received.has(entry.channel.id));
+  const noEveryone = entries.filter((entry) =>
+    entry.channel.missing.includes("mentionEveryone"),
+  );
+  const notes = mentionNotes(draft, pings);
+  const mentionNeedsFix = notes.quiet.length > 0 || notes.embedOnly;
   return (
     <div
       className={styles.controls}
@@ -610,6 +690,7 @@ export function SendControls({
               </span>
             </p>
           )}
+          <QuietMentionNotes where="dialog" />
           {pings.length > 0 ? (
             <p className={styles.warning}>
               <TriangleAlert aria-hidden="true" />
@@ -619,14 +700,20 @@ export function SendControls({
                   .map((kind) => pingLabels[kind].label.toLowerCase())
                   .join(", ")}
                 : anyone mentioned will be notified in every one of these
-                channels.
+                channels
+                {noEveryone.length > 0 && pings.includes("everyone")
+                  ? `, except @everyone and @here in ${listed(noEveryone.map((entry) => `#${entry.channel.name}`))}, where the bot can’t mention them`
+                  : ""}
+                .
               </span>
             </p>
           ) : (
-            <p className={styles.quietNote}>
-              <Check aria-hidden="true" />
-              Mentions won’t notify anyone.
-            </p>
+            !mentionNeedsFix && (
+              <p className={styles.quietNote}>
+                <Check aria-hidden="true" />
+                Mentions won’t notify anyone.
+              </p>
+            )
           )}
           {entries.some((e) => e.channel.kind === "forum") && (
             <div className={styles.due}>

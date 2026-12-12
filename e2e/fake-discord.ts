@@ -84,7 +84,8 @@ const view = 1 << 10;
 const send = 1 << 11;
 const embed = 1 << 14;
 const attach = 1 << 15;
-const posting = String(view | send | embed | attach);
+const mentionAll = 1 << 17;
+const posting = String(view | send | embed | attach | mentionAll);
 
 interface FakeChannel {
   id: string;

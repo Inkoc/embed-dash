@@ -15,6 +15,7 @@ import {
   Lock,
   Megaphone,
   MessagesSquare,
+  TriangleAlert,
 } from "lucide-react";
 import {
   blockedReason,
@@ -42,6 +43,9 @@ const receivedLabel: Record<Received, string> = {
   unknown: "May already have this message: Discord didn’t confirm it",
 };
 
+const everyoneWarning =
+  "Bot can’t mention @everyone or @here here, so those pings won’t notify. The message still posts.";
+
 export const drawerId = (guildId: string) => `drawer-${guildId}`;
 
 interface Props {
@@ -54,6 +58,8 @@ interface Props {
   locked: boolean;
   /** Channels that already have the message being sent, or may have it. */
   received: ReadonlyMap<string, Received>;
+  /** @everyone and @here will notify, so channels where the bot can't mention them are flagged. */
+  everyonePings: boolean;
   onTick: (channel: GuildChannel, on: boolean, row: HTMLElement) => void;
   onTickMany: (ids: string[], on: boolean) => void;
   onLeaveTop: () => void;
@@ -73,6 +79,7 @@ export function Catalogue({
   onToggleCollapsed,
   locked,
   received,
+  everyonePings,
   onTick,
   onTickMany,
   onLeaveTop,
@@ -183,6 +190,7 @@ export function Catalogue({
           }
           locked={locked}
           received={received}
+          everyonePings={everyonePings}
           onTick={onTick}
           onTickMany={onTickMany}
         />
@@ -210,6 +218,7 @@ function Drawer({
   onExpand,
   locked,
   received,
+  everyonePings,
   onTick,
   onTickMany,
 }: {
@@ -223,6 +232,7 @@ function Drawer({
   onExpand: () => void;
   locked: boolean;
   received: Props["received"];
+  everyonePings: boolean;
   onTick: Props["onTick"];
   onTickMany: Props["onTickMany"];
 }) {
@@ -304,6 +314,7 @@ function Drawer({
                   tabbable={tabbable === hit.channel.id}
                   locked={locked}
                   has={received.get(hit.channel.id)}
+                  everyonePings={everyonePings}
                   onTick={onTick}
                 />
               ))}
@@ -333,6 +344,7 @@ const Row = memo(function Row({
   tabbable,
   locked,
   has,
+  everyonePings,
   onTick,
 }: {
   hit: ChannelHit;
@@ -342,12 +354,18 @@ const Row = memo(function Row({
   tabbable: boolean;
   locked: boolean;
   has: Received | undefined;
+  everyonePings: boolean;
   onTick: Props["onTick"];
 }) {
   const { channel } = hit;
   const Icon = kindIcon[channel.kind];
   const reason = blockedReason(channel);
   const noFiles = !reason && channel.missing.includes("attachFiles");
+  const noEveryone =
+    !reason &&
+    on &&
+    everyonePings &&
+    channel.missing.includes("mentionEveryone");
   const id = `ch-${channel.id}`;
   return (
     <li
@@ -400,6 +418,7 @@ const Row = memo(function Row({
             , {guild.name}, ID {channel.id}
             {reason && `. ${reason}`}
             {noFiles && ". Bot is missing Attach Files here"}
+            {noEveryone && `. ${everyoneWarning}`}
             {has && `. ${receivedLabel[has]}`}
           </span>
         </span>
@@ -408,6 +427,12 @@ const Row = memo(function Row({
         <p className={styles.why} aria-hidden="true">
           <Lock />
           {reason}
+        </p>
+      )}
+      {noEveryone && (
+        <p className={styles.why} data-warn="" aria-hidden="true">
+          <TriangleAlert />
+          {everyoneWarning}
         </p>
       )}
       {has && !reason && (

@@ -213,6 +213,7 @@ function Picker({
   received: ReadonlyMap<string, Received>;
 }) {
   const { guilds } = listing;
+  const { pings } = useSending();
   const [selected, setSelected] = useSelection();
   const [query, setQuery] = useState("");
   const search = useRef<HTMLInputElement>(null);
@@ -415,6 +416,7 @@ function Picker({
             onToggleCollapsed={onToggleCollapsed}
             locked={locked}
             received={received}
+            everyonePings={pings.includes("everyone")}
             onTick={onTick}
             onTickMany={onTickMany}
             onLeaveTop={() => search.current?.focus()}

@@ -126,6 +126,49 @@
   color: var(--tray-danger);
 }
 
+/* a mention that reaches nobody: advice, not the irreversible-ping alarm, so a quiet line and a warn-toned icon */
+.notes {
+  display: grid;
+  gap: var(--space-2);
+}
+.note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: var(--rule-width) solid var(--tray-line);
+  border-radius: var(--radius-md);
+  font-size: var(--text-label);
+  color: var(--tray-ink);
+}
+.note svg {
+  flex: none;
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  margin-top: var(--space-hair);
+  color: var(--tray-warn);
+}
+.confirm .note {
+  border-color: var(--rule-2);
+  color: var(--ink);
+}
+.confirm .note svg {
+  color: var(--warn);
+}
+.fix {
+  display: block;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: var(--weight-label);
+  text-decoration: underline;
+  text-decoration-thickness: var(--rule-width);
+  cursor: pointer;
+}
+
 /* the draft's problems, each with a way to its field */
 .blocked {
   display: grid;

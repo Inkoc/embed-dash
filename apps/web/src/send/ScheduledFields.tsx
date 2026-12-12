@@ -109,6 +109,7 @@ function ScheduledCatalogue({
         }
         locked={false}
         received={new Map()}
+        everyonePings={false}
         onTick={(channel, on) =>
           setChannels([...withIds(new Set(channels), [channel.id], on)])
         }

@@ -79,6 +79,7 @@ export function ConfirmDialog({
             <button
               disabled={pending}
               ref={cancel}
+              data-dialog-cancel
               type="button"
               className={styles.cancel}
               onClick={onCancel}
