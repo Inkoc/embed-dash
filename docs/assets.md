@@ -1,6 +1,6 @@
 # Bundled media and their rights
 
-Everything the app ships besides code. Nothing here is loaded from a third-party host at runtime. Total bundled media: about 135 KB of fonts and icons, well under the 50 MB budget. Checked on 27 November 2026.
+Everything the app ships besides code. Nothing here is loaded from a third-party host at runtime. Total bundled media: about 135 KB of fonts and icons plus about 620 KB of emoji data, well under the 50 MB budget. Checked on 12 December 2026.
 
 ## Fonts
 
@@ -21,5 +21,13 @@ Noto Sans stands in for Discord's proprietary typeface in the preview; Discord i
 |---|---|---|---|
 | Lucide icons (`lucide-react` 1.80.0, only the icons imported are bundled) | All interface icons | ISC; a few icons derive from Feather (MIT). Notice in `apps/web/public/licenses/lucide-LICENSE.txt` | [lucide.dev](https://lucide.dev), [npm](https://www.npmjs.com/package/lucide-react) |
 | `apps/web/public/icon.svg` (copy of `assets/icon.svg`) | Brand mark and favicon | Project asset, AGPL-3.0 with the code | Created for embed-dash |
+
+## Emoji data
+
+| Asset | Used for | Size | Licence | Source |
+|---|---|---|---|---|
+| `emojibase-data` 18.0.0: `en/compact.json` (names, tags, categories) and `en/shortcodes/iamcal.json` (Discord-style shortcodes) | The emoji picker's Unicode emoji and search | 574 KB and 48 KB uncompressed (about 100 KB gzipped), split into their own chunks and loaded only when the picker first opens | MIT (Miles Johnson); data derived from Unicode CLDR (Unicode licence) | [emojibase.dev](https://emojibase.dev), [npm](https://www.npmjs.com/package/emojibase-data), checked 12 December 2026 |
+
+The picker shows Unicode emoji in the system's emoji font; no emoji images are bundled. Server emoji images load from Discord's CDN, as the preview's do.
 
 No Discord logos or marks are used anywhere. The blurple "APP" tag in the preview is a coloured text label that Discord shows on bot messages, reproduced for accuracy.

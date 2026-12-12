@@ -1,0 +1,274 @@
+/* the emoji picker: the same small form in the toolbar's tray as Mention and Timestamp */
+.panel {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+  min-width: 0;
+  margin-top: var(--space-1);
+  padding: var(--space-4);
+  border-top: var(--rule-width) solid var(--rule);
+  background: var(--sheet-2);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+  animation: open var(--dur-base) var(--ease-out);
+}
+@keyframes open {
+  from {
+    opacity: 0;
+    transform: translateY(calc(var(--space-1) * -1));
+  }
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2) var(--space-4);
+  min-width: 0;
+}
+.search {
+  display: grid;
+  flex: 1 1 16rem;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.search label {
+  font-size: var(--text-label);
+  font-weight: var(--weight-label);
+}
+.search input {
+  width: 100%;
+  min-height: var(--tap);
+  padding: var(--space-2) var(--space-3);
+  border: var(--rule-width) solid var(--field-line);
+  border-radius: var(--radius-md);
+  background: var(--field);
+  color: var(--ink);
+  font: inherit;
+}
+.search input:focus-visible {
+  outline: none;
+  border-color: var(--ring);
+  box-shadow:
+    0 0 0 var(--rule-width) var(--ring),
+    0 0 0 var(--space-1) var(--accent-wash-2);
+}
+.help {
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+}
+
+/* section jumps: one quiet row, scrolling sideways when the column is narrow */
+.jumps {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.jump {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition:
+    background var(--dur-fast),
+    color var(--dur-fast);
+}
+.jump:hover {
+  background: var(--sheet);
+  color: var(--ink);
+}
+.jump svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+.jump:focus-visible {
+  outline-offset: calc(var(--line-strong) * -1);
+}
+
+/* the grid scrolls inside the tray, so the composer below stays where it was */
+.scroller {
+  position: relative;
+  max-height: calc(var(--tap) * 6.5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-block: var(--rule-width) solid var(--rule);
+  scrollbar-width: thin;
+}
+.section + .section {
+  border-top: var(--rule-width) solid var(--rule);
+}
+/* each title stays pinned while its grid scrolls under it, like a drawer's label */
+.sectionTitle {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2) 0 var(--space-1);
+  background: var(--sheet-2);
+  font-size: var(--text-label);
+  font-weight: var(--weight-label);
+  color: var(--ink-2);
+}
+.sectionTitle span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--tap));
+  padding-bottom: var(--space-2);
+}
+.cell {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  cursor: pointer;
+  transition:
+    background var(--dur-fast),
+    transform var(--dur-fast) var(--ease-out);
+}
+.cell:hover {
+  background: var(--accent-wash);
+}
+.cell:active {
+  transform: translateY(var(--press-shift));
+}
+.cell:focus-visible {
+  outline-offset: calc(var(--line-strong) * -1);
+  background: var(--accent-wash);
+}
+.char {
+  font-size: var(--icon-lg);
+  line-height: 1;
+}
+.image {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  object-fit: contain;
+}
+.missing {
+  overflow: hidden;
+  max-width: 100%;
+  font-size: var(--text-key);
+  text-overflow: ellipsis;
+  color: var(--ink-2);
+}
+
+.status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0 var(--space-3);
+  font-size: var(--text-label);
+  color: var(--ink-2);
+}
+.status > p {
+  flex: 1 1 14rem;
+}
+.error {
+  color: var(--danger);
+  font-weight: var(--weight-medium);
+}
+.skeleton {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, var(--tap));
+  padding-bottom: var(--space-2);
+}
+.skel {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+  margin: auto;
+  border-radius: var(--radius-pill);
+  background: var(--rule);
+  animation: breathe var(--dur-pulse) ease-in-out infinite alternate;
+}
+@keyframes breathe {
+  to {
+    opacity: 0.55;
+  }
+}
+
+.quiet,
+.cancel {
+  min-height: var(--tap);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  font-weight: var(--weight-label);
+  cursor: pointer;
+  transition: background var(--dur-fast);
+}
+.quiet {
+  color: var(--accent);
+}
+.quiet:hover {
+  background: var(--accent-wash);
+}
+.cancel {
+  color: var(--ink-2);
+}
+.cancel:hover {
+  background: var(--sheet);
+  color: var(--ink);
+}
+
+/* names the emoji under the pointer or focus, with the shortcode Discord knows it by */
+.foot {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: var(--tap);
+  font-size: var(--text-meta);
+  color: var(--ink-2);
+}
+.foot .char {
+  font-size: var(--icon-md);
+}
+.foot .image {
+  width: var(--icon-md);
+  height: var(--icon-md);
+}
+.footName {
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.footCode {
+  overflow: hidden;
+  font-family: var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .scroller {
+    max-height: calc(var(--tap) * 5.5);
+  }
+}

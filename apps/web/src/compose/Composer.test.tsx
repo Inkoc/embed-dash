@@ -317,7 +317,7 @@ test("the formatting toolbar and shortcuts write Discord markdown", () => {
   bold.focus();
   fireEvent.keyDown(toolbar, { key: "ArrowLeft" });
   expect(document.activeElement).toBe(
-    within(toolbar).getByRole("button", { name: "Timestamp" }),
+    within(toolbar).getByRole("button", { name: "Emoji" }),
   );
   fireEvent.keyDown(toolbar, { key: "Home" });
   expect(document.activeElement).toBe(bold);
@@ -343,6 +343,7 @@ test("titles and field names get a compact toolbar with only inline styles", () 
     "Strikethrough",
     "Inline code",
     "Spoiler",
+    "Emoji",
   ]);
   expect(title.getAttribute("aria-keyshortcuts")).toBe(
     "Control+B Control+I Control+U Meta+B Meta+I Meta+U",
@@ -408,13 +409,17 @@ test("the compact toolbar is one tab stop walked with arrow keys, and never adds
   const title = field("Title") as HTMLInputElement;
   const toolbar = screen.getByRole("toolbar", { name: "Format Title" });
   const tools = within(toolbar).getAllByRole("button");
-  expect(tools.map((tool) => tool.tabIndex)).toEqual([0, -1, -1, -1, -1, -1]);
+  expect(tools.map((tool) => tool.tabIndex)).toEqual([
+    0, -1, -1, -1, -1, -1, -1,
+  ]);
   tools[0]!.focus();
   fireEvent.keyDown(toolbar, { key: "ArrowRight" });
   expect(document.activeElement).toBe(tools[1]);
-  expect(tools.map((tool) => tool.tabIndex)).toEqual([-1, 0, -1, -1, -1, -1]);
+  expect(tools.map((tool) => tool.tabIndex)).toEqual([
+    -1, 0, -1, -1, -1, -1, -1,
+  ]);
   fireEvent.keyDown(toolbar, { key: "End" });
-  expect(document.activeElement).toBe(tools[5]);
+  expect(document.activeElement).toBe(tools[6]);
   fireEvent.keyDown(toolbar, { key: "ArrowRight" });
   expect(document.activeElement).toBe(tools[0]);
 

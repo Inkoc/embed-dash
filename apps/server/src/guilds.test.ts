@@ -1,11 +1,12 @@
 import { createServer } from "node:http";
+import { Writable } from "node:stream";
 import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ChannelType, OverwriteType } from "discord-api-types/v10";
 import { afterAll, afterEach, beforeEach, expect, test, vi } from "vitest";
-import { guildsResponseSchema } from "@embed-dash/shared";
+import { emojiResponseSchema, guildsResponseSchema } from "@embed-dash/shared";
 import { createApp } from "./app.js";
 import type { Config } from "./config.js";
 import { createDiscord, sidebarOrder } from "./discord.js";
@@ -60,6 +61,19 @@ const upstream = createServer((req, res) => {
       icon: guildId === "1000" ? "abc" : null,
       owner_id: "1",
       system_channel_id: `${guildId}3`,
+      emojis:
+        guildId === "1000"
+          ? [
+              { id: "100000000000000001", name: "a", animated: false },
+              { id: "100000000000000002", name: "party", animated: true },
+              {
+                id: "100000000000000003",
+                name: "locked",
+                animated: false,
+                available: false,
+              },
+            ]
+          : [],
       roles: [
         {
           id: guildId,
@@ -200,6 +214,7 @@ test("the listing sits behind the login", async () => {
   try {
     const response = await app.inject("/api/guilds");
     expect(response.statusCode).toBe(401);
+    expect((await app.inject("/api/emoji")).statusCode).toBe(401);
     expect(requests).toEqual([]);
   } finally {
     await app.close();
@@ -224,6 +239,54 @@ test("a failed listing is reported safely, and a failed refresh keeps the last l
     const kept = await app.inject("/api/guilds");
     expect(kept.statusCode).toBe(200);
     expect(kept.json()).toEqual(good.json());
+  } finally {
+    await app.close();
+  }
+});
+
+test("lists each server's usable custom emoji from the cached guild listing", async () => {
+  const app = await createApp(await config(), { logger: false });
+  try {
+    const response = await app.inject("/api/emoji");
+    expect(response.statusCode).toBe(200);
+    const { servers } = emojiResponseSchema.parse(response.json());
+    // Servers without emoji are left out; an unavailable emoji can't be used.
+    expect(servers).toEqual([
+      {
+        id: "1000",
+        name: "Server 1000",
+        iconUrl: "https://cdn.discordapp.com/icons/1000/abc.png?size=64",
+        emoji: [
+          { id: "100000000000000001", name: "a", animated: false },
+          { id: "100000000000000002", name: "party", animated: true },
+        ],
+      },
+    ]);
+    const calls = requests.length;
+    await app.inject("/api/emoji");
+    await app.inject("/api/guilds");
+    expect(requests.length).toBe(calls);
+  } finally {
+    await app.close();
+  }
+});
+
+test("a failed emoji listing is reported without the token", async () => {
+  let logs = "";
+  const stream = new Writable({
+    write(chunk, _encoding, callback) {
+      logs += String(chunk);
+      callback();
+    },
+  });
+  const app = await createApp(await config(), { logger: { stream } });
+  try {
+    failGuildList = true;
+    const failed = await app.inject("/api/emoji");
+    expect(failed.statusCode).toBe(502);
+    expect(failed.json().code).toBe("DISCORD_UNAVAILABLE");
+    expect(logs).toContain("Discord emoji listing failed");
+    expect(failed.body + logs).not.toContain(token);
   } finally {
     await app.close();
   }

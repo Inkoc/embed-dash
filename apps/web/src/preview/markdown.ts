@@ -72,6 +72,14 @@ const list = {
   },
 };
 
+// Discord shows a custom emoji whatever the length of its name; the package's
+// rule asks for two characters or more, so `<:a:id>` would show as typed.
+const customEmoji = /^<(a)?:(\w{1,32}):(\d{17,21})>/;
+const emoji = {
+  ...rules.emoji!,
+  match: (source: string) => customEmoji.exec(source),
+};
+
 const inlineRuleNames = [
   "escape",
   "em",
@@ -97,10 +105,11 @@ const richRules = Object.fromEntries(
 );
 
 const parsers = {
-  rich: SimpleMarkdown.parserFor({ ...richRules, list }),
-  inline: SimpleMarkdown.parserFor(
-    Object.fromEntries(inlineRuleNames.map((name) => [name, rules[name]!])),
-  ),
+  rich: SimpleMarkdown.parserFor({ ...richRules, emoji, list }),
+  inline: SimpleMarkdown.parserFor({
+    ...Object.fromEntries(inlineRuleNames.map((name) => [name, rules[name]!])),
+    emoji,
+  }),
 };
 
 export function parseMarkdown(text: string, surface: Surface): MarkdownNode[] {
