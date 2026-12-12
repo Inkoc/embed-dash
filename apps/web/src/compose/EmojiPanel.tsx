@@ -22,8 +22,7 @@ import {
   Volleyball,
   type LucideIcon,
 } from "lucide-react";
-import { emojiResponseSchema, type EmojiResponse } from "@embed-dash/shared";
-import { connectionFailure, failureFrom, type AppError } from "../errors";
+import type { AppError } from "../errors";
 import { FailureDetail } from "../ui/FailureDetail";
 import { ServerMark } from "../send/ServerMark";
 import {
@@ -36,23 +35,8 @@ import {
   searchEmoji,
   type PickerEmoji,
 } from "./emoji";
+import { useServerEmoji } from "./serverEmoji";
 import styles from "./EmojiPanel.module.css";
-
-/** The custom emoji of every server the bot is in; the server caches the listing for a minute. */
-function useServerEmoji() {
-  return useQuery<EmojiResponse, AppError>({
-    queryKey: ["emoji"],
-    retry: false,
-    staleTime: 60_000,
-    queryFn: async () => {
-      const response = await fetch("/api/emoji").catch(() => {
-        throw connectionFailure("load-emoji");
-      });
-      if (!response.ok) throw await failureFrom("load-emoji", response);
-      return emojiResponseSchema.parse(await response.json());
-    },
-  });
-}
 
 const categoryIcons: Record<string, LucideIcon> = {
   "smileys-emotion": Smile,

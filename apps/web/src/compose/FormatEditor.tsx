@@ -4,6 +4,8 @@ import {
   useLayoutEffect,
   useRef,
   useState,
+  type ChangeEvent,
+  type FocusEvent,
   type HTMLAttributes,
   type KeyboardEvent,
 } from "react";
@@ -42,6 +44,7 @@ import {
 } from "./markdown";
 import { formatTimestamp } from "../preview/timestamp";
 import { EmojiPanel } from "./EmojiPanel";
+import { ShortcodeList, useShortcodes } from "./Shortcodes";
 import styles from "./FormatEditor.module.css";
 import choice from "../ui/Choice.module.css";
 
@@ -251,7 +254,25 @@ export function FormatEditor({
     setTimeout(() => delete button.dataset.pressed, 160);
   };
 
-  const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+  const shortcodes = useShortcodes({ area, value, apply });
+  // Shortcode typing joins the field's own change and blur handlers.
+  const typing = {
+    ...shortcodes.field,
+    onChange: (event: ChangeEvent<HTMLTextAreaElement | HTMLInputElement>) => {
+      onChange(event.target.value);
+      shortcodes.onChange(event);
+    },
+    onSelect: shortcodes.onSelect,
+    onBlur: (event: FocusEvent<HTMLTextAreaElement & HTMLInputElement>) => {
+      field.onBlur?.(event);
+      shortcodes.onBlur();
+    },
+  };
+
+  const onKeyDown = (
+    event: KeyboardEvent<HTMLTextAreaElement | HTMLInputElement>,
+  ) => {
+    if (shortcodes.onKeyDown(event)) return;
     if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey)
       return;
     const command = commands.find((c) => c.key === event.key.toLowerCase());
@@ -305,7 +326,7 @@ export function FormatEditor({
           type="text"
           autoComplete="off"
           value={value}
-          onChange={(event) => onChange(event.target.value)}
+          {...typing}
           onKeyDown={onKeyDown}
           aria-keyshortcuts={shortcutsOf(commands)}
         />
@@ -316,11 +337,12 @@ export function FormatEditor({
           id={id}
           rows={rows}
           value={value}
-          onChange={(event) => onChange(event.target.value)}
+          {...typing}
           onKeyDown={onKeyDown}
           aria-keyshortcuts={shortcutsOf(commands)}
         />
       )}
+      <ShortcodeList {...shortcodes.list} />
       <div className={styles.tray}>
         <div className={styles.trayInner}>
           <div
