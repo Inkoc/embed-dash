@@ -64,6 +64,7 @@ All under `/api`, JSON, session cookie + `x-csrf-token` on non-GET.
 | `GET /api/auth/discord`, `GET /api/auth/discord/callback` | Discord OAuth (`identify`, state check, allowlist) |
 | `GET /api/bot` | Bot identity |
 | `GET /api/guilds?refresh=1` | Guilds with text/announcement/forum channels and `canSend` flags |
+| `GET /api/emoji` | Each server's usable custom emoji (name, ID, animated), from the same cached guild listing |
 | `POST /api/uploads` | Upload a file (multipart) → `{id, filename, size, contentType}` |
 | `GET /api/uploads/:id`, `DELETE /api/uploads/:id` | A stored file's details (404 once gone, so the composer can mark it missing); remove it |
 | `GET /api/uploads/:id/content` | An uploaded image, for the preview after a reload; 404 for every other type |

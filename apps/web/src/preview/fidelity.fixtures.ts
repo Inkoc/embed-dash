@@ -176,6 +176,12 @@ export const fixtures: Fixture[] = [
     html: `<img src="https://cdn.discordapp.com/emojis/${id}.webp?size=48" alt=":wave:" title=":wave:" width="22" height="22" draggable="false"/> <img src="https://cdn.discordapp.com/emojis/${id}.webp?size=48&amp;animated=true" alt=":dance:" title=":dance:" width="22" height="22" draggable="false"/>`,
   },
   {
+    id: "rich-emoji-short-name",
+    surface: "rich",
+    input: `<:a:${id}> <a:b:${id}>`,
+    html: `<img src="https://cdn.discordapp.com/emojis/${id}.webp?size=48" alt=":a:" title=":a:" width="22" height="22" draggable="false"/> <img src="https://cdn.discordapp.com/emojis/${id}.webp?size=48&amp;animated=true" alt=":b:" title=":b:" width="22" height="22" draggable="false"/>`,
+  },
+  {
     id: "rich-unicode-emoji",
     surface: "rich",
     input: "ship it 🚀 :rocket:",
@@ -254,6 +260,13 @@ export const fixtures: Fixture[] = [
     surface: "inline",
     input: `<:wave:${id}>`,
     html: `<img src="https://cdn.discordapp.com/emojis/${id}.webp?size=48" alt=":wave:" title=":wave:" width="22" height="22" draggable="false"/>`,
+  },
+
+  {
+    id: "inline-emoji-short-name",
+    surface: "inline",
+    input: `<:a:${id}>`,
+    html: `<img src="https://cdn.discordapp.com/emojis/${id}.webp?size=48" alt=":a:" title=":a:" width="22" height="22" draggable="false"/>`,
   },
 
   // Author name and footer text: exactly as typed.

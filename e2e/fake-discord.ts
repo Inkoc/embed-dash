@@ -107,6 +107,7 @@ interface FakeGuild {
   name: string;
   system_channel_id: string | null;
   channels: FakeChannel[];
+  emojis?: { id: string; name: string; animated: boolean }[];
 }
 
 /** Snowflake-like IDs: a fixed prefix per server so call numbers read naturally. */
@@ -237,6 +238,12 @@ export const fakeGuilds: FakeGuild[] = [
     "Archive",
   ].map((region, i) => guild(6 + i, `Lanternfall ${region}`, [["lobby", 0]])),
 ];
+/** The first server's custom emoji, a one-letter name among them. */
+export const fakeEmoji = [
+  { id: "110348291550100901", name: "a", animated: false },
+  { id: "110348291550100902", name: "lanternparty", animated: true },
+];
+fakeGuilds[0]!.emojis = fakeEmoji;
 
 /** A message the fake accepted, as Discord's create-message route received it. */
 export interface FakeMessage {
@@ -871,6 +878,7 @@ export function startFakeDiscord(port: number) {
         icon: null,
         owner_id: "1",
         system_channel_id: found.system_channel_id,
+        emojis: found.emojis ?? [],
         roles: [{ id: found.id, permissions: posting }],
       });
     if (sub === "members" && memberId === botId) return reply({ roles: [] });

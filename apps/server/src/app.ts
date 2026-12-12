@@ -74,6 +74,10 @@ export async function createApp(
       return discord.listGuilds({ refresh: refresh === "1" });
     }),
   );
+  app.get(
+    "/api/emoji",
+    fromDiscord("emoji listing", () => discord.listEmoji()),
+  );
   // Upstream errors may contain credentials, so only fixed messages reach logs and clients.
   app.setErrorHandler((error, _request, reply) => {
     const status =

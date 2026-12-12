@@ -17,6 +17,7 @@ import {
   Italic,
   Link,
   List,
+  SmilePlus,
   SquareCode,
   Strikethrough,
   TextQuote,
@@ -40,10 +41,11 @@ import {
   type TimestampStyle,
 } from "./markdown";
 import { formatTimestamp } from "../preview/timestamp";
+import { EmojiPanel } from "./EmojiPanel";
 import styles from "./FormatEditor.module.css";
 import choice from "../ui/Choice.module.css";
 
-type Panel = "mention" | "timestamp";
+type Panel = "mention" | "timestamp" | "emoji";
 interface Command {
   name: string;
   icon: LucideIcon;
@@ -93,6 +95,8 @@ const spoiler: Command = {
   icon: EyeOff,
   run: wrap("||", "spoiler"),
 };
+/** Emoji render in every part with a toolbar, titles and field names included. */
+const emoji: Command = { name: "Emoji", icon: SmilePlus, panel: "emoji" };
 
 /** Grouped as Discord's own formatting help groups them: inline styles, code and secrets, blocks, inserts. */
 const fullGroups: Command[][] = [
@@ -117,11 +121,13 @@ const fullGroups: Command[][] = [
     { name: "Mention", icon: AtSign, panel: "mention" },
     { name: "Timestamp", icon: Clock, panel: "timestamp" },
   ],
+  [emoji],
 ];
 /** Embed titles and field names render only inline styles (docs/preview-fidelity.md), so that is all they offer. */
 const compactGroups: Command[][] = [
   [bold, italic, underline, strikethrough],
   [inlineCode, spoiler],
+  [emoji],
 ];
 const shortcutsOf = (commands: Command[]) => {
   const keys = commands.flatMap((c) => (c.key ? [c.key.toUpperCase()] : []));
@@ -393,6 +399,7 @@ export function FormatEditor({
 
           {panel === "mention" && <MentionPanel onDone={closePanel} />}
           {panel === "timestamp" && <TimestampPanel onDone={closePanel} />}
+          {panel === "emoji" && <EmojiPanel onDone={closePanel} />}
         </div>
       </div>
       {/* Titles and field names are short and sit in tight stacks; the description's hint covers them. */}

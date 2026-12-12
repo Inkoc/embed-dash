@@ -106,7 +106,7 @@ test("a word in the title is bolded from its toolbar and shows bold in the previ
     input.setSelectionRange(0, 5),
   );
   const toolbar = page.getByRole("toolbar", { name: "Format Title" });
-  await expect(toolbar.getByRole("button")).toHaveCount(6);
+  await expect(toolbar.getByRole("button")).toHaveCount(7);
   await toolbar.getByRole("button", { name: "Bold" }).click();
   await expect(title).toHaveValue("**Patch** notes");
   await expect(title).toBeFocused();
@@ -184,11 +184,11 @@ test("titles stay single-line and their toolbar keeps the description's keyboard
   await page.keyboard.press("ArrowRight");
   await expect(tools.getByRole("button", { name: "Italic" })).toBeFocused();
   await page.keyboard.press("End");
-  await expect(tools.getByRole("button", { name: "Spoiler" })).toBeFocused();
+  await expect(tools.getByRole("button", { name: "Emoji" })).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await expect(tools.getByRole("button", { name: "Bold" })).toBeFocused();
   await page.keyboard.press("ArrowLeft");
-  await expect(tools.getByRole("button", { name: "Spoiler" })).toBeFocused();
+  await expect(tools.getByRole("button", { name: "Emoji" })).toBeFocused();
   await page.keyboard.press("Home");
   await expect(tools.getByRole("button", { name: "Bold" })).toBeFocused();
   // One tab stop: the next Tab leaves the toolbar.
