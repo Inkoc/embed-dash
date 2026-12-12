@@ -187,3 +187,39 @@ test("nothing is suggested or replaced inside code", async () => {
   type("`:bangbang:` `:bangbang:` ```\n:bangbang:\n```");
   expect(screen.queryByRole("listbox")).toBeNull();
 });
+
+test("loading is announced, and the field points at no list until there is one", async () => {
+  let release: () => void = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => {
+      await held;
+      return Response.json({ servers, fetchedAt: "2026-12-01T10:00:00.000Z" });
+    }),
+  );
+  const { text, type } = setup();
+  type(":bangbi");
+  // Only the held server emoji match, so the list waits on them.
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(screen.getByRole("status").textContent).toBe("Loading emoji…");
+  expect(text.getAttribute("aria-controls")).toBeNull();
+  expect(text.getAttribute("aria-activedescendant")).toBeNull();
+  release();
+  const list = await screen.findByRole("listbox");
+  expect(text.getAttribute("aria-controls")).toBe(list.id);
+});
+
+test("Enter while an input method is composing is the input method's", async () => {
+  const { text, type } = setup();
+  type("Hi :bang");
+  await screen.findByRole("option", {
+    name: /^:bangbang:\s?double exclamation mark$/,
+  });
+  const composing = fireEvent.keyDown(text, {
+    key: "Enter",
+    isComposing: true,
+  });
+  expect(composing).toBe(true);
+  expect(text.value).toBe("Hi :bang");
+});

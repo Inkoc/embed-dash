@@ -59,6 +59,19 @@
   padding: var(--space-1);
   list-style: none;
 }
+/*
+ * Stacked screens pin bars above and below, and the on-screen keyboard takes
+ * half of what is left, so the rows scroll inside the list; a part-shown last
+ * row says there are more.
+ */
+@media (max-width: 47em) {
+  .options {
+    max-height: min(calc(var(--tap) * 4.5), 30dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+  }
+}
 .option {
   display: flex;
   align-items: center;
@@ -86,9 +99,10 @@
   line-height: 1;
   object-fit: contain;
 }
+/* the shortcode is what gets typed, so the name gives way to it first */
 .code {
-  flex: none;
-  max-width: 60%;
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   font-family: var(--font-mono);
   font-size: var(--text-label);
@@ -97,7 +111,7 @@
   white-space: nowrap;
 }
 .name {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
   font-size: var(--text-meta);

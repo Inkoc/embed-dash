@@ -139,7 +139,14 @@ export function useShortcodes({ area, value, apply }: Options) {
     onBlur: () => setTrigger(null),
     /** True when the key was the list's to handle. */
     onKeyDown: (event: KeyboardEvent<Field>) => {
-      if (!open || event.altKey || event.ctrlKey || event.metaKey) return false;
+      if (
+        !open ||
+        event.nativeEvent.isComposing ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey
+      )
+        return false;
       const count = suggestions.length;
       if (event.key === "Escape") setDismissed(trigger.from);
       else if (count && event.key === "ArrowDown")
@@ -158,7 +165,8 @@ export function useShortcodes({ area, value, apply }: Options) {
     },
     field: {
       "aria-autocomplete": "list" as const,
-      "aria-controls": open ? listId : undefined,
+      // Only while the listbox itself is there, not its loading or error line.
+      "aria-controls": open && suggestions.length > 0 ? listId : undefined,
       "aria-activedescendant":
         open && suggestions.length > 0 ? `${listId}-${current}` : undefined,
     },
@@ -196,17 +204,23 @@ export function ShortcodeList({
 }: ListProps) {
   const count = suggestions.length;
   const list = useRef<HTMLDivElement>(null);
-  // Once open, the whole list comes into view, clear of a phone's pinned bars.
+  // The list, then its current row, come into view: on a phone the row can
+  // sit under the pinned bars, which the page's scroll padding keeps clear, or
+  // below the list's own scrolled edge.
   useEffect(() => {
-    if (open) list.current?.scrollIntoView?.({ block: "nearest" });
-  }, [open, count]);
+    if (!open) return;
+    list.current?.scrollIntoView?.({ block: "nearest" });
+    document
+      .getElementById(`${id}-${current}`)
+      ?.scrollIntoView?.({ block: "nearest" });
+  }, [open, count, current, id]);
   const announcement = !open
     ? ""
     : count
       ? `${count} emoji ${count === 1 ? "suggestion" : "suggestions"}. Up and down to choose, Enter to insert.`
       : status === "error"
         ? "Couldn’t load emoji."
-        : "";
+        : "Loading emoji…";
   return (
     <div className={styles.anchor}>
       <p className="visually-hidden" role="status">

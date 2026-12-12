@@ -82,9 +82,19 @@ export function completedAt(
   return trigger && { from: trigger.from, to: caret, name: trigger.query };
 }
 
-/** The emoji a complete shortcode names; earlier entries (a server's own) win a shared name. */
-export const findShortcode = (all: readonly PickerEmoji[], name: string) =>
-  all.find((emoji) => emoji.shortcodes.includes(name));
+/**
+ * The emoji a complete shortcode names, in any case as the suggestions match;
+ * an exact match comes first, and earlier entries (a server's own) win a shared name.
+ */
+export function findShortcode(all: readonly PickerEmoji[], name: string) {
+  const lower = name.toLowerCase();
+  return (
+    all.find((emoji) => emoji.shortcodes.includes(name)) ??
+    all.find((emoji) =>
+      emoji.shortcodes.some((code) => code.toLowerCase() === lower),
+    )
+  );
+}
 
 export interface Suggestion {
   emoji: PickerEmoji;

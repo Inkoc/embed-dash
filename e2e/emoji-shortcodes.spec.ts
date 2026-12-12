@@ -84,3 +84,40 @@ test("typing a shortcode turns into the emoji in the field and the preview", asy
   await expect(title).toHaveValue("Party 🎉");
   expect(errors).toEqual([]);
 });
+
+test("on a phone with its keyboard up, the highlighted suggestion stays in sight", async ({
+  page,
+}) => {
+  // 360 wide with an on-screen keyboard taking the lower half.
+  await page.setViewportSize({ width: 360, height: 480 });
+  await page.goto("/");
+  const description = page.getByLabel("Description", { exact: true });
+  await description.click();
+  await description.pressSequentially("Ship it :ba");
+  const list = page.getByRole("listbox", { name: "Emoji suggestions" });
+  await expect(list.getByRole("option")).toHaveCount(8);
+
+  /** The row is on screen and nothing (a pinned bar, the list's own edge) covers it. */
+  const uncovered = () =>
+    page.evaluate(() => {
+      const row = document.querySelector(
+        '[role="option"][aria-selected="true"]',
+      )!;
+      const box = row.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      return [box.top + 2, box.bottom - 2].every((y) => {
+        const hit = document.elementFromPoint(x, y);
+        return y > 0 && y < innerHeight && !!hit && row.contains(hit);
+      });
+    });
+  for (let i = 0; i < 8; i++) {
+    expect(await uncovered()).toBe(true);
+    await page.keyboard.press("ArrowDown");
+  }
+  // Round to the first again.
+  await expect(list.getByRole("option").first()).toHaveAttribute(
+    "aria-selected",
+    "true",
+  );
+  expect(await uncovered()).toBe(true);
+});

@@ -83,6 +83,10 @@ test("a complete shortcode names one emoji; a server's own wins a shared name", 
   expect(findShortcode(all, "bangbang")?.text).toBe("‼️");
   expect(findShortcode(all, "collision")?.text).toBe("💥");
   expect(findShortcode(all, "nope")).toBeUndefined();
+  // Any case, as the suggestions match it; an exact match comes first.
+  expect(findShortcode(all, "BangBang")?.text).toBe("‼️");
+  const cased = [emoji("🅰️", "a", ["Party"]), emoji("🎈", "b", ["party"])];
+  expect(findShortcode(cased, "party")?.text).toBe("🎈");
   const shared = [all[0]!, emoji("🎈", "party", ["party"])];
   expect(findShortcode(shared, "party")?.custom).toBeDefined();
 });
